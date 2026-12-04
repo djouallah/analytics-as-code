@@ -447,28 +447,35 @@ func removeOrphans(ctx context.Context, tbl *table.Table) (*orphanResult, error)
 	}
 	root := tbl.Metadata().Location()
 	var mu sync.Mutex // the delete function runs on several workers
-	kept, refused := 0, 0
+	kept, refused, removed := 0, 0, 0
+	count := func(n *int) { mu.Lock(); *n++; mu.Unlock() }
 	res, err := maintenance.DeleteOrphanFiles(ctx, tbl,
 		maintenance.WithCleanupFilesOlderThan(days(orphanDays)),
 		maintenance.WithCleanupDeleteFunc(func(ctx context.Context, path string) error {
 			if hidden(path, root) {
-				mu.Lock()
-				kept++
-				mu.Unlock()
+				count(&kept)
 				return nil
 			}
 			if live[relKey(path)] {
-				mu.Lock()
-				refused++
-				mu.Unlock()
+				count(&refused)
 				fmt.Printf("  orphans: refused %s: a snapshot references it\n", path)
 				return nil
 			}
-			return fs.Remove(ctx, path)
+			if err := fs.Remove(ctx, path); err != nil {
+				// From inside Fabric, OneLake answers some Delete Blob calls with 200 OK, not
+				// 202, and the Azure SDK reports a failure though the file is gone (the same
+				// as expire's onlyMissing). Gone is deleted.
+				if st, ok := fs.(icebergio.StatIO); !ok {
+					return err
+				} else if _, serr := st.Stat(ctx, path); !errors.Is(serr, iofs.ErrNotExist) {
+					return err
+				}
+			}
+			count(&removed)
+			return nil
 		}))
-	deleted := len(res.DeletedFiles) - kept - refused
-	out := &orphanResult{Deleted: deleted, Kept: kept, Refused: refused,
-		Failed: len(res.OrphanFiles) - len(res.DeletedFiles), Bytes: res.TotalSizeBytes}
+	out := &orphanResult{Deleted: removed, Kept: kept, Refused: refused,
+		Failed: len(res.OrphanFiles) - kept - refused - removed, Bytes: res.TotalSizeBytes}
 	if out.Failed < 0 {
 		out.Failed = 0
 	}
