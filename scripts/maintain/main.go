@@ -15,7 +15,10 @@
 //  3. expire: snapshots older than EXPIRE_OLDER_THAN_DAYS (the current one always kept), and the
 //     files only they referenced are deleted with them;
 //  4. orphans: files no snapshot or metadata references, older than ORPHAN_OLDER_THAN_DAYS. A
-//     path with a `_` or `.` segment (OneLake's `_delta_log/`) is never deleted.
+//     path with a `_` or `.` segment (OneLake's `_delta_log/`) is never deleted, and neither is
+//     a file a snapshot references under another spelling of its address (liveFiles): OneLake
+//     answers for a file under the workspace's name and under its id, and iceberg-go compares
+//     them as text. If the tool cannot read every manifest itself, the table's pass is skipped.
 //
 // One library for all four, independent of the engines that write the tables. It replaced
 // DuckDB's iceberg_rewrite_data_files (which leaves delete files behind) plus a pyiceberg fork.
@@ -41,6 +44,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/Azure/azure-sdk-for-go/sdk/azcore"
@@ -49,6 +53,7 @@ import (
 	"github.com/apache/iceberg-go"
 	"github.com/apache/iceberg-go/catalog"
 	"github.com/apache/iceberg-go/catalog/rest"
+	icebergio "github.com/apache/iceberg-go/io"
 	_ "github.com/apache/iceberg-go/io/gocloud/azure"
 	"github.com/apache/iceberg-go/table"
 	"github.com/apache/iceberg-go/table/compaction"
@@ -116,6 +121,7 @@ type compactResult struct {
 type orphanResult struct {
 	Deleted int   `json:"deleted"`
 	Kept    int   `json:"kept_hidden"`
+	Refused int   `json:"refused_live"`
 	Failed  int   `json:"failed"`
 	Bytes   int64 `json:"bytes"`
 }
@@ -371,6 +377,51 @@ func onlyMissing(err error) bool {
 	return errors.Is(err, iofs.ErrNotExist)
 }
 
+// relKey: a path from its table folder on (`/Tables/<ns>/<table>/...`). OneLake answers for one
+// file as abfss://<workspace name>@.../<lakehouse>.Lakehouse/Tables/... and as
+// abfss://<workspace id>@.../<lakehouse id>/Tables/...; the dbt load's files are referenced in the
+// first form on some tables, the listing gives the second. iceberg-go's orphan cleanup compares
+// them as text, so it took a live file for an orphan (fct_interconnector, 2026-12-03).
+func relKey(path string) string {
+	if i := strings.Index(path, "/Tables/"); i >= 0 {
+		return path[i:]
+	}
+	return path
+}
+
+// liveFiles: every file a snapshot of the table references (metadata files, manifest lists,
+// manifests, and the data and delete files their entries hold), read here from the manifests,
+// as relKey. An error (a manifest this FileIO cannot open) skips the table's orphan pass.
+func liveFiles(ctx context.Context, tbl *table.Table, fs icebergio.IO) (map[string]bool, error) {
+	md := tbl.Metadata()
+	live := map[string]bool{relKey(tbl.MetadataLocation()): true}
+	for e := range md.PreviousFiles() {
+		live[relKey(e.MetadataFile)] = true
+	}
+	seen := map[string]bool{}
+	for _, snap := range md.Snapshots() {
+		live[relKey(snap.ManifestList)] = true
+		manifests, err := snap.Manifests(ctx, fs)
+		if err != nil {
+			return nil, fmt.Errorf("snapshot %d: %w", snap.SnapshotID, err)
+		}
+		for _, m := range manifests {
+			if seen[m.FilePath()] {
+				continue
+			}
+			seen[m.FilePath()] = true
+			live[relKey(m.FilePath())] = true
+			for e, err := range m.Entries(ctx, fs, false) {
+				if err != nil {
+					return nil, fmt.Errorf("manifest %s: %w", m.FilePath(), err)
+				}
+				live[relKey(e.DataFile().FilePath())] = true
+			}
+		}
+	}
+	return live, nil
+}
+
 // A path under the table with a segment starting `_` or `.`: OneLake's `_delta_log/` (what
 // Fabric shows Direct Lake), never Iceberg's, so never an orphan of it. iceberg-go's orphan
 // cleanup has no such filter, unlike Java's (apache/iceberg-go#2719): without this, it deletes
@@ -390,17 +441,33 @@ func removeOrphans(ctx context.Context, tbl *table.Table) (*orphanResult, error)
 	if err != nil {
 		return nil, err
 	}
-	root, kept := tbl.Metadata().Location(), 0
+	live, err := liveFiles(ctx, tbl, fs)
+	if err != nil {
+		return nil, fmt.Errorf("skipped, cannot read what the table references: %w", err)
+	}
+	root := tbl.Metadata().Location()
+	var mu sync.Mutex // the delete function runs on several workers
+	kept, refused := 0, 0
 	res, err := maintenance.DeleteOrphanFiles(ctx, tbl,
 		maintenance.WithCleanupFilesOlderThan(days(orphanDays)),
 		maintenance.WithCleanupDeleteFunc(func(ctx context.Context, path string) error {
 			if hidden(path, root) {
+				mu.Lock()
 				kept++
+				mu.Unlock()
+				return nil
+			}
+			if live[relKey(path)] {
+				mu.Lock()
+				refused++
+				mu.Unlock()
+				fmt.Printf("  orphans: refused %s: a snapshot references it\n", path)
 				return nil
 			}
 			return fs.Remove(ctx, path)
 		}))
-	out := &orphanResult{Deleted: len(res.DeletedFiles) - kept, Kept: kept,
+	deleted := len(res.DeletedFiles) - kept - refused
+	out := &orphanResult{Deleted: deleted, Kept: kept, Refused: refused,
 		Failed: len(res.OrphanFiles) - len(res.DeletedFiles), Bytes: res.TotalSizeBytes}
 	if out.Failed < 0 {
 		out.Failed = 0
@@ -559,8 +626,8 @@ func maintainTable(ctx context.Context, c *conn, e *entry) {
 		fail("orphans", err)
 	}
 	if e.Orphans != nil {
-		fmt.Printf("  orphans: %d deleted, %d kept (hidden paths), %d failed, %d bytes\n",
-			e.Orphans.Deleted, e.Orphans.Kept, e.Orphans.Failed, e.Orphans.Bytes)
+		fmt.Printf("  orphans: %d deleted, %d kept (hidden paths), %d refused (referenced), %d failed, %d bytes\n",
+			e.Orphans.Deleted, e.Orphans.Kept, e.Orphans.Refused, e.Orphans.Failed, e.Orphans.Bytes)
 	}
 
 	if tbl, err = cat.LoadTable(ctx, ident); err == nil {

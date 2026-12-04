@@ -159,7 +159,16 @@ Four deliberate local differences, all of which must survive a port:
    4. **orphans**: files under the table that nothing references, older than 3 days. A path
       with a `_` or `.` segment (OneLake's `_delta_log/`, what Fabric shows Direct Lake) is
       never deleted, and a listed path whose scheme or host differs from the referenced one
-      is an error, not a deletion (iceberg-go's default).
+      is an error, not a deletion (iceberg-go's default). **Nor is a file a snapshot
+      references under another spelling**: OneLake answers for a file as
+      `abfss://power@…/nem.Lakehouse/Tables/…` and as `abfss://<ws id>@…/<lh id>/Tables/…`,
+      the dbt load's files are referenced in the first on some tables, the listing gives the
+      second, and iceberg-go compares them as text. On 2026-12-03 it deleted live files of
+      `fct_interconnector` and `fct_curtailment_region` that way (both rebuilt). The tool now
+      reads every manifest itself, compares paths from `/Tables/` on, and refuses a
+      referenced file; a manifest it cannot open skips the table's pass. The same tables'
+      compaction and expiry fail on the name form (`URI authority "power@…" does not match`),
+      so they are not maintained until the writer's spelling is understood.
    Order is not negotiable: a rewrite leaves the previous snapshots pointing at the files it
    replaced, so expiry is what makes compaction worth anything. The tool reads its token
    from `ONELAKE_TOKEN_FILE` again for every table; a thread in the notebook rewrites that
