@@ -652,5 +652,6 @@ func main() {
 		fmt.Fprintln(os.Stderr, "usage: maintain <record.json>")
 		os.Exit(2)
 	}
+	registerAlias()
 	os.Exit(run(os.Args[1]))
 }

@@ -166,9 +166,17 @@ Four deliberate local differences, all of which must survive a port:
       second, and iceberg-go compares them as text. On 2026-12-03 it deleted live files of
       `fct_interconnector` and `fct_curtailment_region` that way (both rebuilt). The tool now
       reads every manifest itself, compares paths from `/Tables/` on, and refuses a
-      referenced file; a manifest it cannot open skips the table's pass. The same tables'
-      compaction and expiry fail on the name form (`URI authority "power@…" does not match`),
-      so they are not maintained until the writer's spelling is understood.
+      referenced file; a manifest it cannot open skips the table's pass. It also reads a
+      name-form path as the id one (`scripts/maintain/alias.go`: the `abfss` FileIO
+      registered again behind a wrapper, from `WS_NAME`/`LH_NAME`, which the notebook sets),
+      so compaction and expiry work on those tables too; until then they failed with
+      `URI authority "power@…" does not match`. The name form came from two hourly loads
+      (2026-11-28, 2026-11-29: one data file and one manifest per table written in it, the
+      hours either side in the id form). Every location, metadata file and manifest list of
+      the catalog is in the id form, so the likely cause is a `loadTable` answering one run
+      with a name-form location; the notebook's `catalog_check` logs what the catalog answers
+      before and after each dbt step of every run, with a `::warning::` for anything not in
+      the id form.
    Order is not negotiable: a rewrite leaves the previous snapshots pointing at the files it
    replaced, so expiry is what makes compaction worth anything. The tool reads its token
    from `ONELAKE_TOKEN_FILE` again for every table; a thread in the notebook rewrites that
