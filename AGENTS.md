@@ -135,66 +135,37 @@ Four deliberate local differences, all of which must survive a port:
    macros.
 5. **Maintenance:** in Fabric, the second activity of `run_pipeline`: after the 21:00 UTC
    load (or any run with the pipeline parameter `maintain=true`), the notebook `run` with
-   `command=maintain` runs `scripts/maintain/maintain`, a linux/amd64 binary of
-   `scripts/maintain` (Go, apache/iceberg-go pinned to a commit of its main in `go.mod`)
-   **built and committed in the repo**: nothing is compiled in Fabric (iceberg-go releases
-   are source only, and its own CLI has no dangling-delete step and would delete
-   `_delta_log/` as an orphan). The deploy uploads it with the dbt project. One table at a
-   time, every table of the `landing` and `mart` namespaces:
-   1. **compact**: bin-pack the data files to 128 MiB, a group of at least 5 files; the
-      position deletes of the files it rewrites are removed in the same commit;
-   2. **dangling deletes**: delete files that no data file of the snapshot picks up in a scan
-      are removed, one commit that adds nothing (iceberg-go's `RemoveDanglingDeleteFiles`, a
-      port of Java's action; until 2026-11-09 the tool's own pass, which only knew a position
-      delete with one target file). DuckDB's `iceberg_rewrite_data_files()`, which compacted
-      until 2026-10-27, left them behind: `fct_curtailment_region` (an hourly MERGE that
-      deletes) had 534 delete files for 15 data files, 520 of them pointing at nothing, and
-      every reader opened them all;
-   3. **expire**: snapshots older than a day (the current one kept), their files deleted.
-      From inside Fabric, OneLake answers some Delete Blob calls with 200 OK instead of the
-      Blob API's 202 Accepted (2026-11-27; 202 from outside Fabric), which the Azure SDK
-      reports as a failure though the file is gone; iceberg-go then retries them one by one
-      and returns "file does not exist". The tool counts an expiry whose only errors are
-      missing files as done (`onlyMissing`);
-   4. **orphans**: files under the table that nothing references, older than 3 days. A path
-      with a `_` or `.` segment (OneLake's `_delta_log/`, what Fabric shows Direct Lake) is
-      never deleted, and a listed path whose scheme or host differs from the referenced one
-      is an error, not a deletion (iceberg-go's default). **Nor is a file a snapshot
-      references under another spelling**: OneLake answers for a file as
-      `abfss://power@…/nem.Lakehouse/Tables/…` and as `abfss://<ws id>@…/<lh id>/Tables/…`,
-      the dbt load's files are referenced in the first on some tables, the listing gives the
-      second, and iceberg-go compares them as text. On 2026-12-03 it deleted live files of
-      `fct_interconnector` and `fct_curtailment_region` that way (both rebuilt). The tool now
-      reads every manifest itself, compares paths from `/Tables/` on, and refuses a
-      referenced file; a manifest it cannot open skips the table's pass. It also reads a
-      name-form path as the id one (`scripts/maintain/alias.go`: the `abfss` FileIO
-      registered again behind a wrapper, from `WS_NAME`/`LH_NAME`, which the notebook sets),
-      so compaction and expiry work on those tables too; until then they failed with
-      `URI authority "power@…" does not match`. The name form came from two hourly loads
-      (2026-11-28, 2026-11-29: one data file and one manifest per table written in it, the
-      hours either side in the id form). Every location, metadata file and manifest list of
-      the catalog is in the id form, so the likely cause is a `loadTable` answering one run
-      with a name-form location; the notebook's `catalog_check` logs what the catalog answers
-      before and after each dbt step of every run, with a `::warning::` for anything not in
-      the id form.
+   `command=maintain` runs `scripts/maintain.py` on DuckDB, with the `iceberg` extension from
+   `core_nightly` (duckdb-iceberg main built for the installed DuckDB; the release's expiry
+   only drops snapshots from the metadata). The deploy uploads it with the dbt project. One
+   table at a time, every table of the `landing` and `mart` namespaces:
+   1. **compact**: `iceberg_rewrite_data_files`, data files to 128 MiB, a group of at least
+      5 files; the position deletes fully applied by the files it rewrites are removed in the
+      same commit. Deletes left pointing at nothing stay, as with Spark's default (DuckDB's
+      compaction before 2026-10-27 left 520 such files on `fct_curtailment_region`: watch the
+      delete-file counts in the log);
+   2. **expire**: `iceberg_expire_snapshots`, snapshots older than a day (the current one
+      kept), and the files only they reached deleted (`clean_expired_files`, on by default,
+      duckdb-iceberg PR #1753; best effort: a failed delete is logged by DuckDB, not raised).
+      From inside Fabric, OneLake answers some Delete Blob calls with 200 OK instead of 202
+      (2026-11-27); check the first runs' logs for files left behind.
+   No orphan pass: duckdb-iceberg's `iceberg_remove_orphan_files` deletes only on local paths
+   and `s3://` (duckdb/duckdb-iceberg#1842, fix in PR #1872). Until 2026-12-07 the pass ran on
+   a committed iceberg-go binary (`scripts/maintain/`, removed), which on 2026-12-03 deleted
+   live files of `fct_interconnector` and `fct_curtailment_region`: OneLake names a file in an
+   id form and a name form, and two hourly loads (2026-11-28, 2026-11-29) wrote name-form
+   paths. The notebook's `catalog_check` still logs any path not in the id form. When the
+   orphan pass comes back, it must refuse a file a snapshot references under either spelling.
    Order is not negotiable: a rewrite leaves the previous snapshots pointing at the files it
-   replaced, so expiry is what makes compaction worth anything. The tool reads its token
-   from `ONELAKE_TOKEN_FILE` again for every table; a thread in the notebook rewrites that
-   file with a fresh storage token every 5 minutes (and logs each one's expiry). It prints
-   each table's data files, delete files and snapshots before and after
-   (`Files/logs/maintain.log`) and keeps a JSON record (`Files/logs/maintenance.json`). Ported on 2026-10-27 from
-   `djouallah/lakehouse_benchmark`'s `.github/scripts/maintain`, where it replaced the same
-   DuckDB + pyiceberg pair; there, compaction answered `cannot promote timestamp to
-   timestamptz` on some tables, so check the first runs here for it.
-   Every step commits optimistically, so it must not overlap a load: `run_pipeline`'s
-   concurrency 1 sees to it (the 22:00 run waits). It runs only after a load that succeeded.
-   The notebook does not raise when the tool fails, and the tool exits 1 only when every
-   table errored: maintenance must never fail the pipeline. The price is that a step that has
-   stopped working only shows in its log. To move the pin: `go get
-   github.com/apache/iceberg-go@<commit> && go mod tidy`, then build with `GOOS=linux
-   GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o maintain .` and commit
-   the binary with `go.mod`/`go.sum`. `table_maintenance.yml`, which ran it on GitHub until
-   2026-11-27, is disabled.
+   replaced, so expiry is what makes compaction worth anything. The script opens a fresh
+   connection per table with the token in `ONELAKE_TOKEN_FILE`, which a thread in the
+   notebook rewrites every 5 minutes. It reads each table's data files, delete files and
+   snapshots from the catalog before and after (`Files/logs/maintain.log`) and keeps a JSON
+   record (`Files/logs/maintenance.json`). Every step commits optimistically, so it must not
+   overlap a load: `run_pipeline`'s concurrency 1 sees to it (the 22:00 run waits). It runs
+   only after a load that succeeded. The notebook does not raise when the script fails, and
+   the script exits 1 only when every table errored: maintenance must never fail the
+   pipeline. The price is that a step that has stopped working only shows in its log.
 
 ## Row-replacing writes
 Until October 2026 the OneLake catalog rejected a commit that mixed delete files with data
@@ -1159,7 +1130,7 @@ never been probed either.
 - Dev/prod targets attach the OneLake Iceberg REST catalog via `database: iceberg_catalog`
 
 ## DuckDB version policy
-Every dbt, iceberg-go and duckdb-wasm version is pinned exactly, and duckdb's 1.5 write venv;
+Every dbt and duckdb-wasm version is pinned exactly, and duckdb's 1.5 write venv;
 the Python duckdb that touches the catalog is `>=2.0.0`, the newest stable release (pip
 takes no pre-release on its own). Not pinned: the GitHub actions (by major tag), the runner
 image, and the packages those pins pull in.
@@ -1173,12 +1144,10 @@ image, and the packages those pins pull in.
   release is the first thing to check against it, and `probe_catalog.yml` is re-run then.
   The `iceberg` extension's binary is keyed to the duckdb build, in a folder per version, so
   the extension follows duckdb.
-- **iceberg-go is pinned to a commit of its main** (`scripts/maintain/go.mod`, table
-  maintenance only), and the binary built from it is committed (`scripts/maintain/maintain`,
-  Architecture point 5 says how to rebuild it): move both together. Moved on 2026-11-09 to
-  `94102c5c` (2026-11-08), for an expiry replanned on a commit retry (#2354), a rejected
-  commit told from an unknown state (#2350), and the dangling-delete removal (#2408); on
-  2026-11-27 to `b9a9bd92` (2026-11-26, after v0.8.0-rc0).
+- **The table maintenance takes the `iceberg` extension from `core_nightly`**
+  (`scripts/maintain.py`, `FORCE INSTALL iceberg FROM core_nightly`): duckdb-iceberg main
+  built for the installed duckdb, DuckDB's official extension channel. Its expiry deletes the
+  files it frees; the release's does not yet. dbt's runs keep the release's extension.
 - **`import_data.yml`'s write venv stays on the 1.5 line (`duckdb==1.5.6`).** Different reason: it
   builds the `.duckdb` files deployed to the NemTracker dashboard, read client-side by
   DuckDB-WASM (1.5.x), so the on-disk file format must stay stable for the *already deployed*

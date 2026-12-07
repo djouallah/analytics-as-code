@@ -28,8 +28,7 @@ workspace. The mechanism is the sibling repo's (fabric-medallion-dbt, .github/sc
      pipelines' activity policies. fabric-cicd rewrites the logical ids and the zero workspace
      id they name each other by.
   2. THE PROJECT goes to nem/Files/project as a folder, file by file: what the `run` notebook
-     copies and runs (the dbt project, and scripts/maintain/maintain, the committed binary of
-     the maintenance tool). HEAD and not the working tree, so a laptop and CI upload the same files.
+     copies and runs (the dbt project, and scripts/maintain.py, the table maintenance). HEAD and not the working tree, so a laptop and CI upload the same files.
      The folder is deleted first: a model removed from the repo must not survive there.
   3. RUN_PIPELINE RUNS ONCE, and the deploy waits for it: the model names tables that a
      first run creates, and the run is what proves the notebook works.
@@ -65,8 +64,8 @@ ITEMS = REPO / "fabric_items"
 LAKEHOUSE, PIPELINE, TEST_PIPELINE = "nem", "run_pipeline", "test_pipeline"
 PROJECT = "Files/project"
 # What the `run` notebook needs of the repo: the dbt project (dbt/), the pins it installs, and
-# the table maintenance tool, a binary committed to the repo (scripts/maintain/go.mod says how).
-UPLOADED = ["dbt", "requirements.txt", "scripts/maintain/maintain"]
+# the table maintenance script.
+UPLOADED = ["dbt", "requirements.txt", "scripts/maintain.py"]
 MODEL = "semantic_model/ossie.yaml"
 
 WS = os.environ["WS_ID"]

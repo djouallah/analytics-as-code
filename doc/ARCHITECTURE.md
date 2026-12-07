@@ -33,7 +33,7 @@ describes the version in use, not the product.
 - **CI validates SQL on every code change.** `dbt build --target ci` runs all models + tests on plain DuckDB, with real downloads (two files per feed).
 - **Loading skips tests.** The hourly processing cadence is too frequent for expensive test runs against live tables, so `run_pipeline` only runs `dbt run`.
 - **Tests run daily.** `test_pipeline` runs `dbt test --target prod`: the complete suite against the live Iceberg tables — uniqueness, not_null, accepted_values, and file completeness checks.
-- **Tables are maintained daily.** After its 21:00 UTC load, the Fabric pipeline `run_pipeline` runs one Go tool on apache/iceberg-go (`scripts/maintain`, a binary committed to the repo) per table: it compacts the small data files, drops position delete files that point at data files no longer in the snapshot, expires snapshots older than a day and removes orphan files. Maintenance never fails the pipeline.
+- **Tables are maintained daily.** After its 21:00 UTC load, the Fabric pipeline `run_pipeline` runs `scripts/maintain.py` on DuckDB (the iceberg extension from core_nightly) per table: it compacts the small data files and expires snapshots older than a day, deleting the files only they reached. Orphan files are not removed yet: duckdb-iceberg can't delete them on Azure (duckdb/duckdb-iceberg#1842). Maintenance never fails the pipeline.
 
 ## Grain Reduction
 
@@ -238,8 +238,8 @@ The Fabric app has limits of its own:
   together, for one DuckDB version end to end.
 - DuckDB-WASM with Iceberg on Azure (below).
 - microsoft/rayfin#89: deploy the DuckDB-WASM Fabric app from CI.
-- apache/iceberg-go#2719: its orphan file cleanup deletes hidden paths, OneLake's `_delta_log/`
-  included (Java's skips them). Our maintenance tool refuses those deletes itself.
+- duckdb/duckdb-iceberg#1842 (fix in PR #1872): orphan file removal on Azure, then the
+  maintenance gets its orphan pass back.
 - AEMO publishing `ROOFTOP_PV_ACTUAL_PRED`/`_RUN`: move `fct_rooftop_pv` to the 5-minute
   estimate when `ROOFTOP_PV_ACTUAL` stops.
 

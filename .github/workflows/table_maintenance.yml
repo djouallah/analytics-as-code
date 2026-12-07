@@ -1,9 +1,8 @@
 name: Table Maintenance
 
-# Daily upkeep of the Iceberg tables — compaction then snapshot expiry — plus the dbt
-# data-quality tests, which are here for the same reason: both are decoupled from the
-# data pipeline so neither a failing assertion nor a slow rewrite ever blocks
-# downloading (process_data) or publishing (import_data).
+# The dbt data-quality tests, on dispatch. The table maintenance is Fabric's (run_pipeline's
+# `maintain`, scripts/maintain.py on DuckDB); this workflow's maintenance job, on iceberg-go
+# until 2026-11-27, is gone.
 
 on:
   schedule:
@@ -61,51 +60,3 @@ jobs:
           echo "ONELAKE_TOKEN=$TOKEN" >> "$GITHUB_ENV"
       - name: dbt test
         run: dbt test --target prod --project-dir dbt --profiles-dir dbt
-
-  # Daily Iceberg maintenance, one table at a time, on apache/iceberg-go (scripts/maintain):
-  # compaction, dangling delete files, snapshot expiry, orphan files. It lived in
-  # process_data.yml so the workflow-level concurrency group would cover it, but holding that
-  # group for the length of a compaction run queued and cancelled the data loads. Here it gets
-  # the same protection from a job-level group, without blocking process_data CI or dbt_test.
-  compact_and_expire:
-    runs-on: ubuntu-latest
-    # A rewrite commits optimistically, so overlapping a load would fail one side.
-    concurrency:
-      group: process-data
-      cancel-in-progress: false
-    # Maintenance must never fail this workflow — a red dbt_test is a finding, a red
-    # maintenance step is just "the tables stay as they are until tomorrow".
-    continue-on-error: true
-    # Must exceed COMPACT_BUDGET_MINUTES: the tool stops starting new tables at the budget
-    # and needs slack to finish the one in flight. Keep it tight: the job holds the
-    # `process-data` concurrency group while it runs, so a stuck run stops data landing
-    # for as long as the timeout allows.
-    timeout-minutes: 90
-    env:
-      COMPACT_BUDGET_MINUTES: "70"
-      EXPIRE_OLDER_THAN_DAYS: "1"
-      ORPHAN_OLDER_THAN_DAYS: "3"
-      WS_ID: ${{ vars.WS_ID }}
-      LH_ID: ${{ vars.LH_ID }}
-      # The tool mints its own tokens from the GitHub OIDC endpoint, fresh for each one
-      # (an az login's token cannot be refreshed past its first).
-      AZURE_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
-      AZURE_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID }}
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v6
-        with:
-          go-version-file: scripts/maintain/go.mod
-          cache-dependency-path: scripts/maintain/go.mod
-      - name: Build the maintenance job (iceberg-go)
-        working-directory: scripts/maintain
-        run: go mod tidy && go build -o "$RUNNER_TEMP/maintain" .
-      - name: Maintain the tables
-        run: '"$RUNNER_TEMP/maintain" "$RUNNER_TEMP/maintenance.json"'
-      - name: Keep the record
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: maintenance
-          path: ${{ runner.temp }}/maintenance.json
-          if-no-files-found: ignore
