@@ -8,9 +8,9 @@ Internal Microsoft Fabric app ([Rayfin](https://www.npmjs.com/package/@microsoft
 - `site/storage/` (`data.js`, `catalog.js`, `prefetch.js`, `snapshots.js`, `blockcache.js`) plans Iceberg snapshots in the browser, caches Parquet files in OPFS, and exposes `v_<table>` views to a pool of DuckDB-WASM workers.
 - Built by [`../common/build.mjs`](../common/build.mjs) (shared with [`../powerbi_vertipaq/`](../powerbi_vertipaq/)).
 
-## Deploying from a Laptop
+## Deploying
 
-> Note: CI deployment (`deploy_fabric.yml`) deploys the item, but Fabric currently returns HTTP 500 on function calls for service-principal-owned apps (`microsoft/rayfin#89`). Deploy from an interactive login for a working app:
+Deployed via `deploy_fabric.yml` (service-principal-owned Functions were fixed service-side in `microsoft/rayfin#89`, closed 2026-12-01) or interactively from a laptop:
 
 ```bash
 npm ci

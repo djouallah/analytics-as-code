@@ -840,10 +840,9 @@ it; the owner is also the identity `openCatalog` reads the catalog and signs the
 is why the laptop and CI cannot share an item: a deploy to someone else's fails with
 `403 Only AppBackend artifact owner can perform this operation`.
 
-**The iceberg app from CI deploys but does not work yet** (`deploy_fabric.yml`'s
-`fabric_app_iceberg`): Fabric answers 500 ("An internal error occurred.") to every function
-call on an item owned by a service principal, before the function runs (microsoft/rayfin#89,
-open, with this repo's case in its comments). The CI deploy needs:
+**The iceberg app from CI (`deploy_fabric.yml`'s `fabric_app_iceberg`)** deploys into its own
+service-principal-owned item (SP-owned Function invocation was fixed service-side in Nov 2026,
+`microsoft/rayfin#89` closed 2026-12-01). The CI deploy needs:
 - `front_end/clients/fabric_apps/duckdb_iceberg/rayfin/functions/host.json` is committed: the deploy refuses
   without it, and the Rayfin scaffold's `.gitignore` leaves it out.
 - The lock files resolve from `registry.npmjs.org`: generated on a laptop they name a
@@ -907,7 +906,7 @@ independent copy: the mechanism of the sibling
 Then the workflow deploys `front_end/clients/fabric_apps/powerbi_vertipaq/` (item `vertipaq`), its connector
 naming the model `nem` of the same workspace, and `front_end/clients/fabric_apps/duckdb_iceberg/` (item
 `iceberg`, CI's own: the laptop's refuses another owner), its `CATALOG_URL` the same
-workspace's lakehouse `nem`, which fails until microsoft/rayfin#89 is fixed. The workspace must exist, on a capacity in a
+workspace's lakehouse `nem`. The workspace must exist, on a capacity in a
 region with Fabric apps (preview); the login is the repo's Entra app of that tenant
 (`AZURE_*` or `LAKE_*`), any other tenant fails at the first step.
 The notebook does what `process_data.yml` did: the same env contract (from `notebookutils`:

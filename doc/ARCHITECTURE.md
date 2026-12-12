@@ -230,9 +230,8 @@ The Fabric app has limits of its own:
   sign in and read the data. For them there is no row-level or column-level security.
 - **No public access.** Every visitor signs in with a Fabric account the app is shared with.
 - **Only the item's owner can deploy to it.** An app deployed from a laptop cannot then be
-  deployed from CI, or the reverse: each identity deploys the item it created. The
-  DuckDB-WASM app is deployed from the owner's laptop: its function fails on an item owned
-  by a service principal (microsoft/rayfin#89).
+  deployed from CI, or the reverse: each identity deploys the item it created. (Service-principal-owned
+  Function invocation was fixed service-side in Nov 2026, `microsoft/rayfin#89` closed 2026-12-01.)
 
 ## Open items
 
@@ -243,7 +242,6 @@ The Fabric app has limits of its own:
 - A DuckDB-WASM build on DuckDB 2.0: move the dashboard and the import's write venv (1.5)
   together, for one DuckDB version end to end.
 - DuckDB-WASM with Iceberg on Azure (below).
-- microsoft/rayfin#89: deploy the DuckDB-WASM Fabric app from CI.
 - duckdb/duckdb-iceberg#1842 (fix in PR #1872): orphan file removal on Azure, then the
   maintenance gets its orphan pass back.
 - AEMO publishing `ROOFTOP_PV_ACTUAL_PRED`/`_RUN`: move `fct_rooftop_pv` to the 5-minute

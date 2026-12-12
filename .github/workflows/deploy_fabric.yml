@@ -74,7 +74,7 @@ on:
         type: boolean
         default: true
       fabric_app_iceberg:
-        description: 'Fabric app on DuckDB-WASM, reading the lakehouse''s Iceberg catalog (microsoft/rayfin#89)'
+        description: 'Fabric app on DuckDB-WASM, reading the lakehouse''s Iceberg catalog'
         type: boolean
         default: true
 
@@ -192,9 +192,8 @@ jobs:
       # --- Fabric app on DuckDB-WASM, over the Iceberg catalog ---
       # Its function openCatalog locates the model's tables in the catalog named by CATALOG_URL
       # (this workspace's lakehouse `nem`) and signs a read-only SAS: the workspace must allow
-      # "Authenticate with OneLake user-delegated SAS tokens". microsoft/rayfin#89: Fabric
-      # answers 500 to every function call on an item a service principal owns, so this item
-      # deploys but does not work until that is fixed; the laptop deploys one that does.
+      # "Authenticate with OneLake user-delegated SAS tokens". Fixed service-side for
+      # service-principal-owned apps in Nov 2026 (microsoft/rayfin#89 closed 2026-12-01).
       - name: "Iceberg app: install the function"
         if: ${{ !cancelled() && inputs.fabric_app_iceberg }}
         working-directory: front_end/clients/fabric_apps/duckdb_iceberg

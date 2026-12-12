@@ -5,7 +5,7 @@ One shared web dashboard UI ([`shared/`](./shared/)) compiled against the single
 | Client | Folder | Audience | Query Engine | Data Source | Query Routes | Deployed By |
 |---|---|---|---|---|---|---|
 | **GitHub Pages (DuckDB-WASM)** | [`clients/github_pages_duckdb/`](./clients/github_pages_duckdb/) | Public ([nemtracker.github.io](https://nemtracker.github.io/)) | DuckDB-WASM in browser | Exported `.duckdb` files (`mart_dim`, `mart_today`, `mart_agg`, `mart_<year>_h<N>`) | `/` (DAX query objects) & `/sql/` (SQL-over-model) | `build.yml`, `import_data.yml` |
-| **Fabric App — DuckDB on Iceberg** | [`clients/fabric_apps/duckdb_iceberg/`](./clients/fabric_apps/duckdb_iceberg/) | Internal (Fabric SSO) | DuckDB-WASM in browser | OneLake Iceberg `mart` tables read directly via read-only SAS + OPFS cache | `/` (DAX query objects) | Laptop `rayfin up` (`deploy_fabric.yml` blocked by microsoft/rayfin#89) |
+| **Fabric App — DuckDB on Iceberg** | [`clients/fabric_apps/duckdb_iceberg/`](./clients/fabric_apps/duckdb_iceberg/) | Internal (Fabric SSO) | DuckDB-WASM in browser | OneLake Iceberg `mart` tables read directly via read-only SAS + OPFS cache | `/` (DAX query objects) | `deploy_fabric.yml` or laptop `rayfin up` |
 | **Fabric App — Power BI / VertiPaq** | [`clients/fabric_apps/powerbi_vertipaq/`](./clients/fabric_apps/powerbi_vertipaq/) | Internal (Fabric SSO) | VertiPaq (Power BI Direct Lake) | Deployed `nem` semantic model via Rayfin `fabric-semanticmodel` connector (no DuckDB/SQL) | `/` (DAX query objects) | `deploy_fabric.yml` |
 
 *(Power BI reports and AI agents also consume `semantic_model/ossie.yaml` directly, outside `front_end/`.)*
