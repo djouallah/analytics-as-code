@@ -243,3 +243,67 @@ th { background: var(--surface); font-weight: 600; }
   flex-wrap: wrap;
 }
 .footer-links { display: flex; gap: 18px; flex-wrap: wrap; }
+
+.skill-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.skill-bar-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.skill-bar-head strong { font-size: 0.96rem; }
+.skill-bar .actions { margin: 0; gap: 8px; }
+.skill-bar .button { padding: 6px 12px; font-size: 0.86rem; }
+.skill-bar pre { margin: 0; padding: 10px 14px; font-size: 0.82rem; line-height: 1.4; }
+
+@media (min-width: 900px) and (min-height: 620px) {
+  body.one-screen {
+    height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  body.one-screen .site-header .wrap { min-height: 48px; }
+  body.one-screen main {
+    flex: 1;
+    min-height: 0;
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 14px 20px 10px;
+  }
+  body.one-screen h1 {
+    font-size: clamp(1.35rem, 2.2vw, 1.85rem);
+    margin: 0;
+  }
+  body.one-screen .diagram {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    margin: 0;
+    padding: 8px 10px;
+    overflow: hidden;
+  }
+  body.one-screen .diagram img {
+    flex: 1;
+    min-height: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+  }
+  body.one-screen .diagram figcaption {
+    margin-top: 6px;
+    font-size: 0.8rem;
+  }
+  body.one-screen .site-footer {
+    padding: 10px 0;
+    font-size: 0.82rem;
+  }
+}

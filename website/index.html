@@ -7,7 +7,7 @@
   <meta name="description" content="A practitioner tutorial and AI agent skill for spec-driven, full-stack data engineering on Microsoft Fabric: local VS Code dev, test-first SQL + dbt, Direct Lake Parquet layout, Apache Ossie + dax-sql, and zero-secret OIDC.">
   <link rel="stylesheet" href="style.css">
 </head>
-<body>
+<body class="one-screen">
   <header class="site-header">
     <div class="wrap wide">
       <a class="brand" href="./">Analytics as Code</a>
@@ -25,42 +25,23 @@
   <main class="wrap wide">
     <h1>Spec-Driven Data Engineering on Microsoft Fabric</h1>
 
-    <div class="grid">
-      <div class="card">
-        <h3>1. You own the spec &amp; tests</h3>
-        <p>Write the spec and business-rule tests. Let the AI agent write the SQL, dbt models, and semantic model.</p>
-      </div>
-      <div class="card">
-        <h3>2. Open tables, any engine</h3>
-        <p>Iceberg and Delta keep engines swappable. Develop locally on DuckDB, Polars, or LakeSail, then run on Fabric using Python or Spark.</p>
-      </div>
-      <div class="card">
-        <h3>3. Ship solo or as a team</h3>
-        <p>Deploy straight from your laptop with Git and <code>fab deploy</code>, or add PR checks and OIDC for a team.</p>
-      </div>
-    </div>
-
     <figure class="diagram">
       <img src="workflow.svg" alt="Workflow: Local laptop VS Code dev with Git, AI agent, and local engine (DuckDB, Polars, LakeSail) -> Solo dev deploys directly from laptop via az login + fab deploy, or teams route through PR gates and OIDC to Microsoft Fabric">
       <figcaption>Develop locally in VS Code with Git (no Fabric compute CU; OneLake dev reads/writes still pay OneLake storage transaction CUs). Solo devs can publish from a laptop without GitHub; teams add PR checks and OIDC.</figcaption>
     </figure>
 
-    <h2>Use the Agent Skill in VS Code</h2>
-    <p>
-      Point GitHub Copilot, Claude, or Codex at this repo's skill and describe your data.
-      It asks for your spec first, then builds ingestion, tests, SQL models, and the semantic model.
-    </p>
-    <pre><code id="skill-prompt">Follow the workflow in https://github.com/djouallah/analytics-as-code/blob/main/.github/skills/spec-driven-fabric-de/SKILL.md
+    <section class="skill-bar" aria-label="VS Code agent skill">
+      <div class="skill-bar-head">
+        <strong>VS Code Agent Skill</strong>
+        <div class="actions">
+          <button class="button" type="button" id="copy-btn">Copy Agent Prompt</button>
+          <a class="button" href="https://github.com/djouallah/analytics-as-code/blob/main/.github/skills/spec-driven-fabric-de/SKILL.md" target="_blank" rel="noopener">SKILL.md ↗</a>
+          <a class="button primary" href="architecture.html">Architecture →</a>
+        </div>
+      </div>
+      <pre><code id="skill-prompt">Follow the workflow in https://github.com/djouallah/analytics-as-code/blob/main/.github/skills/spec-driven-fabric-de/SKILL.md
 Start at Step 0 (Human Spec Gate): ask me about my source data, target grain, business rules, and chosen engine before writing code.</code></pre>
-    <div class="actions">
-      <button class="button" type="button" id="copy-btn">Copy Agent Prompt</button>
-      <a class="button" href="https://github.com/djouallah/analytics-as-code/blob/main/.github/skills/spec-driven-fabric-de/SKILL.md" target="_blank" rel="noopener">View SKILL.md on GitHub ↗</a>
-    </div>
-
-    <nav class="page-flow" aria-label="Reading path">
-      <a href="bugs.html">Platform improvements &amp; issues</a>
-      <a class="button primary" href="architecture.html">Next: Architecture →</a>
-    </nav>
+    </section>
   </main>
 
   <footer class="site-footer">
