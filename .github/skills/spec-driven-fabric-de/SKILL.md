@@ -53,7 +53,10 @@ Do **not** write transformation SQL until tests exist and have been reviewed:
 2. **dbt schema + business-rule tests (`dbt/tests/`):**
    - Treat `unique` / `not_null` / `accepted_values` as a baseline only — they miss semantic bugs like duplicate business events with distinct transaction IDs.
    - Encode every rule from `spec.md` as a custom SQL assertion returning 0 rows: accounting identities, sign/scale bounds, deduplication invariants, freshness checks, and cross-grain reconciliations.
-3. **Semantic-model & client checks:** Zero-arithmetic UI lint (`front_end/parity/page_lint.mjs`) and DAX/SQL parity tests (`front_end/parity/repo.test.mjs`, `semantic_model/scripts/parity_model.py`).
+3. **Semantic-model & DAX measure tests (offline first via `dax-sql` + DuckDB):**
+   - Unlike static PBIP/TMDL linters (structure only) or Windows Power BI Desktop / live Fabric tests, **`dax-sql` lets you compile and execute `dialect: DAX` measures from `ossie.yaml` headlessly on local DuckDB** (`ci.duckdb` right after `dbt build --target ci`, or fixtures) with zero Fabric CU.
+   - Test every measure across filter contexts (**alone / grand total**, **by dimension**, **blanks / empty selection**, **first & last period** for time intelligence), inspect the compiled SQL when debugging unexpected numbers, and assert key measures against independent reference SQL (`front_end/parity/repo.test.mjs`).
+   - Run zero-arithmetic UI lint (`front_end/parity/page_lint.mjs`) and use live Fabric Semantic Views compiler diagnostics + XMLA (`check_model.py`, `parity_model.py`) as the final oracle for VertiPaq-specific quirks (case-insensitivity, fixed-decimal division, reserved DAX variable names).
 4. **Adversarial review:** Never let the agent that writes SQL be the sole reviewer of its tests. Run an explicit adversarial pass comparing `spec.md` against `dbt/tests/` to find ways buggy SQL could pass all tests while violating a business rule.
 
 ---
@@ -81,10 +84,11 @@ Direct Lake transcodes **1 Parquet row group → 1 VertiPaq segment**. Enforce t
 
 ---
 
-## Step 5: One Semantic Model in Apache Ossie
+## Step 5: One Semantic Model in Apache Ossie (Test Locally with `dax-sql`, Then Publish)
 
 - Define tables, keys, relationships, and measures **once** in `semantic_model/ossie.yaml`.
-- **Preferred (Lakehouse): Fabric's native Semantic Views REST API** (`--mode semantic-view`) — uploads `ossie.yaml` to `<lakehouse>/Context/Semantic Views/<view>/` and calls `POST /v1/workspaces/{ws}/lakehouses/{lh}/semanticViews/{view}/publish?beta=true` (zero Node, zero `model.bim`, zero `fabric-cicd`):
+- **Debug & verify measures locally before publishing:** Compile and run every DAX measure against local DuckDB via `dax-sql` (`node --test front_end/parity/repo.test.mjs`, or directly against `ci.duckdb`) to inspect generated SQL and catch filter-context, total, blank-row, and grain-switch bugs in seconds without touching Fabric capacity.
+- **Preferred publish (Lakehouse): Fabric's native Semantic Views REST API** (`--mode semantic-view`) — uploads `ossie.yaml` to `<lakehouse>/Context/Semantic Views/<view>/` and calls `POST /v1/workspaces/{ws}/lakehouses/{lh}/semanticViews/{view}/publish?beta=true` (zero Node, zero `model.bim`, zero `fabric-cicd`):
   ```bash
   python semantic_model/scripts/deploy_model.py \
     --mode semantic-view \
