@@ -1,4 +1,4 @@
-{#-- The durable archive log (`Files/csv_archive_log.parquet`), written by scripts/ingest.py
+{#-- The durable archive log (`Files/csv_archive_log.parquet`), written by ingestion/ingest.py
      and read directly by both engines without a materialized Iceberg table. --#}
 {% macro archive_log() -%}
   {%- if target.type == 'spark' -%}

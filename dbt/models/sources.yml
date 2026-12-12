@@ -8,7 +8,7 @@ sources:
   - name: aemo
     description: >
       AEMO's public NEM report files ([nemweb.com.au](https://nemweb.com.au/Reports/Current/)),
-      archived by scripts/ingest.py as gzipped CSV under Files/csv/ and tracked in
+      archived by ingestion/ingest.py as gzipped CSV under Files/csv/ and tracked in
       Files/csv_archive_log.parquet. Each table below is the set of archived files one fact
       model has still to load. The model's pre-hook puts their paths in a DuckDB variable
       (macros/pending_archive_files.sql) and the source compiles to that variable, so read_csv
@@ -76,7 +76,7 @@ sources:
   - name: duid_reference
     description: >
       The reference files dim_duid and dim_interconnector are built from, written to Files/csv/duid/ by
-      scripts/ingest.py's daily DUID refresh. Each source compiles to the file's path.
+      ingestion/ingest.py's daily DUID refresh. Each source compiles to the file's path.
       Most come from [djouallah/aemo_data](https://github.com/djouallah/aemo_data).
     config:
       meta:

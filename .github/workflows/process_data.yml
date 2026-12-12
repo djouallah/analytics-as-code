@@ -10,7 +10,7 @@ name: Process Data
 # so the cadence is a choice of freshness, not of cost.
 #
 # Runs hourly on GitHub Actions using LakeSail (`sail` by default; `duckdb` selectable on
-# dispatch). File download (`scripts/ingest.py`) is engine-neutral (obstore + pyarrow +
+# dispatch). File download (`ingestion/ingest.py`) is engine-neutral (obstore + pyarrow +
 # python-calamine, no DuckDB); Sail or DuckDB then runs the landing and mart transformations
 # against the same OneLake Iceberg tables.
 on:
@@ -36,7 +36,7 @@ on:
         type: boolean
         default: false
       engine:
-        description: 'Transformation engine (ingestion is engine-neutral via scripts/ingest.py)'
+        description: 'Transformation engine (ingestion is engine-neutral via ingestion/ingest.py)'
         type: choice
         default: sail
         options:
@@ -93,9 +93,11 @@ jobs:
         with:
           python-version: "3.11"
           cache: pip
-          cache-dependency-path: requirements*.txt
+          cache-dependency-path: |
+            requirements*.txt
+            ingestion/requirements.txt
       - name: Install ingestion packages
-        run: pip install -r requirements-ingest.txt
+        run: pip install -r ingestion/requirements.txt
       - name: Install DuckDB packages
         if: env.ENGINE != 'sail' || (github.event_name == 'workflow_dispatch' && inputs.rebuild != '')
         run: pip install -r requirements.txt
@@ -130,7 +132,7 @@ jobs:
         run: python scripts/rebuild_table.py
       - name: Download AEMO files
         # Engine-neutral ingestion (obstore + pyarrow + python-calamine, no DuckDB).
-        run: python scripts/ingest.py
+        run: python ingestion/ingest.py
       - name: Process data
         if: env.ENGINE != 'sail'
         # The landing facts and the two dimensions the mart tables are built from.

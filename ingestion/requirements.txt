@@ -1,4 +1,4 @@
-# Engine-neutral, object-store-neutral ingestion (scripts/ingest.py).
+# Engine-neutral, object-store-neutral ingestion (ingestion/ingest.py).
 # No DuckDB, no Polars, no Spark — only object-store I/O and Parquet/Excel format readers.
 obstore>=0.8.0
 pyarrow>=18.0.0

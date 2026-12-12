@@ -1,4 +1,4 @@
-"""Unit tests for engine-neutral ingestion (`scripts/ingest.py`)."""
+"""Unit tests for engine-neutral ingestion (`ingestion/ingest.py`)."""
 
 from __future__ import annotations
 

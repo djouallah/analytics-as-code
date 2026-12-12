@@ -67,10 +67,9 @@ PROJECT = "Files/project"
 # the Sail runner, and the table maintenance script.
 UPLOADED = [
     "dbt",
+    "ingestion",
     "requirements.txt",
-    "requirements-ingest.txt",
     "requirements-sail.txt",
-    "scripts/ingest.py",
     "scripts/maintain.py",
     "scripts/run_sail.py",
 ]
