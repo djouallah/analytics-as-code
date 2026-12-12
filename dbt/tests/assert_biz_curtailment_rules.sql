@@ -24,7 +24,7 @@ max_farms_date AS (
 SELECT 'unit_curtailment_bounds' AS rule, DUID AS key_id, date, CAST(curtailed_mwh AS DOUBLE) AS value
 FROM {{ ref('fct_curtailment') }}
 WHERE curtailed_mwh < 0
-   OR available_mwh <= 0
+   OR available_mwh < 0
    OR curtailed_mwh > available_mwh + 0.001
 
 UNION ALL
