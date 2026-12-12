@@ -14,7 +14,7 @@
 - **Run (Sail transformation target):** `python scripts/run_sail.py run --exclude stg_csv_archive_log tag:powerbi`
   and `python scripts/run_sail.py run --select tag:powerbi` (install `requirements-sail.txt`
   alongside `requirements.txt`, same OneLake env vars). Writes the exact same `landing`/`mart`
-  Iceberg tables (`dbt/models/duckdb/` gated by `target.type == 'duckdb'`, `dbt/models/sail/`
+  Iceberg tables (`dbt/models/duckdb/` gated by `target.type == 'duckdb'`, `dbt/models/spark/`
   gated by `target.type == 'spark'`, shared `dbt/models/_{staging,dimensions,marts}.yml` patch
   files, same `landing.processed_files` watermark and UTC timezone). File download
   (`stg_csv_archive_log`), `dbt test` (`test_pipeline`), and table maintenance
