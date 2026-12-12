@@ -72,7 +72,7 @@ Do **not** write transformation SQL until tests exist and have been reviewed:
   - Closed, readable vocabulary that humans can inspect and debug when tests fail (unlike open-ended Python DataFrame / helper abstractions).
   - Open table formats (`Iceberg` / `Delta`) and `dbt test` stay portable across engines; dialect-specific SQL stays cleanly isolated per target tree (`duckdb/`, `spark/`, `polars/`, `dwh/`).
 - Enforce **scan/cost guardrails**: use watermark tables (`landing.processed_files`) and literal manifest/partition date bounds so large facts are never full-scanned on incremental runs.
-- Validate locally first on offline DuckDB (`dbt build --target ci --project-dir dbt --profiles-dir dbt`) before running against DEV OneLake.
+- Validate locally first on a local engine (DuckDB, Polars, LakeSail, etc. — e.g. `dbt build --target ci --project-dir dbt --profiles-dir dbt`) before running against DEV OneLake.
 
 ---
 

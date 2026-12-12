@@ -37,7 +37,7 @@
     </section>
 
     <figure class="diagram">
-      <img src="workflow.svg" alt="Workflow: Local laptop VS Code dev with AI agent and instant DuckDB/dax-sql feedback -> GitHub zero-secret OIDC gate -> Microsoft Fabric dev workspace">
+      <img src="workflow.svg" alt="Workflow: Local laptop VS Code dev with AI agent and instant local engine (DuckDB, Polars, LakeSail) and dax-sql feedback -> GitHub zero-secret OIDC gate -> Microsoft Fabric dev workspace">
       <figcaption>Develop locally in VS Code (seconds, $0 CU) — deploy to Microsoft Fabric via GitHub Actions OIDC.</figcaption>
     </figure>
 
@@ -57,7 +57,7 @@
       </div>
       <div class="card">
         <h3>4. Fast local test loop</h3>
-        <p>Run Python ingestion unit tests, <code>dbt build --target ci</code> (DuckDB 2.0.1), and headless DAX measure checks via <code>dax-sql</code> directly on <code>ci.duckdb</code> — zero Power BI Desktop, zero Fabric CU.</p>
+        <p>Run Python ingestion unit tests, local dbt builds on an embedded/local engine (DuckDB, Polars, LakeSail, etc. — e.g. <code>dbt build --target ci</code>), and headless DAX measure checks via <code>dax-sql</code> — zero Power BI Desktop, zero Fabric CU.</p>
       </div>
       <div class="card">
         <h3>5. Direct Lake Parquet layout</h3>

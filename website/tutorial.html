@@ -27,7 +27,7 @@
     <p class="lead">
       Every step below maps directly to working files in
       <a href="https://github.com/djouallah/analytics-as-code"><code>djouallah/analytics-as-code</code></a>
-      — develop locally in VS Code against DuckDB 2.0.1, then let GitHub Actions deploy to your Microsoft Fabric workspace via OIDC.
+      — develop locally in VS Code on a local engine (DuckDB, Polars, LakeSail, etc.), then let GitHub Actions deploy to your Microsoft Fabric workspace via OIDC.
     </p>
 
     <h2 class="no-rule"><span class="step-badge">Step 1</span><br>Write <code>spec.md</code> Before Prompting the Agent</h2>
@@ -68,10 +68,11 @@ python -m unittest discover -s ingestion -p "test_ingest.py" -v</code></pre>
       <em>"Compare <code>spec.md</code> against <code>dbt/tests/</code> and show every way buggy SQL could pass all tests while violating a rule."</em>
     </p>
 
-    <h2><span class="step-badge">Step 4</span><br>Let AI Generate SQL &amp; Run Locally on DuckDB 2.0.1</h2>
+    <h2><span class="step-badge">Step 4</span><br>Let AI Generate SQL &amp; Run on a Local Engine</h2>
     <p>
       SQL has a small execution blast radius and a closed vocabulary you can actually read when debugging (unlike open-ended
-      Python / DataFrame abstractions). Validate the full DAG locally in seconds at $0 Fabric CU:
+      Python / DataFrame abstractions). Validate the full DAG locally in seconds on DuckDB, Polars, or LakeSail at $0 Fabric CU
+      (this repo's <code>ci</code> target uses DuckDB):
     </p>
     <pre><code>python ingestion/ingest.py
 DBT_DUCKDB_PATH=ci.duckdb dbt build --target ci --project-dir dbt --profiles-dir dbt</code></pre>
