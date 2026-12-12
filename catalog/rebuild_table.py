@@ -1,11 +1,10 @@
 """Drop one catalog table so the next dbt run recreates it from the CSV archive.
 
-This is the only way to get rid of bad rows on this catalog: every write is an append
-and DELETE is off the table (see AGENTS.md). Don't reach for `dbt run --full-refresh`
-instead — dbt-duckdb's full-refresh path builds `<table>__dbt_tmp` and then RENAMEs it
-into place, and RENAME has never been probed against this catalog. Dropping the table and
-letting the next incremental run find no existing relation takes the plain CTAS path,
-the one that built every table on 2026-08-25.
+Use this for schema changes, corrupted/unreadable tables, or full historical refills of
+insert-only facts (see AGENTS.md). Don't reach for `dbt run --full-refresh` instead —
+dbt-duckdb's full-refresh path builds `<table>__dbt_tmp` and RENAMEs it into place, and
+RENAME has never been probed against this catalog. Dropping the table and letting the next
+incremental run find no existing relation takes the plain CTAS path.
 
 Consequences: the fact is refilled at process_limit files per run, so the dashboard
 shows partial history until the backlog drains; the dropped data files stay in OneLake
@@ -20,8 +19,6 @@ Three ways to drop, tried in order, stopping at the first that works:
   3. Delete the table's folder, Tables/{schema}/{table}, with the OneLake DFS API.
      The catalog virtualises that folder; removing it removes the table whatever state
      the catalog's own view of it is in.
-This is exactly what landing.stg_csv_archive_log needed from 2026-09-17 15:34 UTC: the
-catalog answered 500 to every load, commit and duckdb DROP of it (every other table fine).
 
 The pre-drop row count is best-effort — an unreadable table is precisely the case that
 needs a rebuild, so it is reported, not treated as a reason to stop.

@@ -1,27 +1,22 @@
 """The dashboard's .duckdb files: a copy of the mart tables.
 
-    python cache_catalog.py export <dim|agg|today|history>     (the read venv: catalog -> parquet)
-    python cache_catalog.py build  <dim|agg|today|history>     (the write venv: parquet -> .duckdb)
+    python cache_catalog.py export <dim|agg|today|history>     (catalog -> parquet)
+    python cache_catalog.py build  <dim|agg|today|history>     (parquet -> .duckdb)
 
-No rule of its own (the owner, 2026-10-05: the import "is a simple import and has zero logic
-to it beside maybe splitting per size"). Every table is `SELECT *` of a table of the semantic
-model (semantic_model/ossie.yaml), under its own name, with its own types: what a chart
-needs that the tables do not hold is a dbt model first. What this file decides is only which
-file a table goes into, so that a browser downloads what a page needs and no file outgrows
-what the host takes:
+No rule of its own: every table is `SELECT *` of a table of the semantic model
+(semantic_model/ossie.yaml), under its own name, with its own types. What this script decides
+is only which file a table goes into, so a browser downloads what a page needs and no file
+exceeds GitHub's 100 MB limit:
   mart_dim.duckdb              the dimensions
   mart_agg.duckdb              the per-day and per-month tables, whole
   mart_today.duckdb            the newest RECENT_DAYS days of the tables in SPLIT
   mart_<YYYY>_h<N>.duckdb      the same tables, by half-year of `date`
-Rows are written in an order that makes a file small and a range scan cheap: key order, but
-fct_summary by date, time, price, DUID. Its price is the price of the unit's region, so at
-one time there are five of them: in that order the column is runs and costs nothing, where
-in key order it made a half-year 60% larger (93 MB against 58; 56 MB in this order,
-measured on 2026 H1) and pushed it past what the host takes.
+Rows are written in an order that keeps files small and range scans cheap: key order, except
+fct_summary by date, time, price, DUID (grouping identical regional prices shrinks half-year
+files by ~40%).
 
-Two duckdbs, hence the two commands: the catalog is read with the build that writes it
-(requirements.txt's pin), and the .duckdb files are written by the 1.5 line, the format the
-dashboard's DuckDB-WASM opens. Parquet is the handoff.
+Both `export` and `build` run on DuckDB 2.0+, matching DuckDB-WASM 2.0.1 in the dashboard.
+Parquet stays the handoff between them so each step can be re-run independently.
 """
 
 import json

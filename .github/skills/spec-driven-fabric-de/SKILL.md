@@ -54,9 +54,13 @@ Do **not** write transformation SQL until tests exist and have been reviewed:
    - Treat `unique` / `not_null` / `accepted_values` as a baseline only — they miss semantic bugs like duplicate business events with distinct transaction IDs.
    - Encode every rule from `spec.md` as a custom SQL assertion returning 0 rows: accounting identities, sign/scale bounds, deduplication invariants, freshness checks, and cross-grain reconciliations.
 3. **Semantic-model & DAX measure tests (offline first via `dax-sql` + DuckDB):**
-   - Unlike static PBIP/TMDL linters (structure only) or Windows Power BI Desktop / live Fabric tests, **`dax-sql` lets you compile and execute `dialect: DAX` measures from `ossie.yaml` headlessly on local DuckDB** (`ci.duckdb` right after `dbt build --target ci`, or fixtures) with zero Fabric CU.
-   - Test every measure across filter contexts (**alone / grand total**, **by dimension**, **blanks / empty selection**, **first & last period** for time intelligence), inspect the compiled SQL when debugging unexpected numbers, and assert key measures against independent reference SQL (`front_end/parity/repo.test.mjs`).
-   - Run zero-arithmetic UI lint (`front_end/parity/page_lint.mjs`) and use live Fabric Semantic Views compiler diagnostics + XMLA (`check_model.py`, `parity_model.py`) as the final oracle for VertiPaq-specific quirks (case-insensitivity, fixed-decimal division, reserved DAX variable names).
+   - Compile and execute every `dialect: DAX` measure in `semantic_model/ossie.yaml` headlessly against local `ci.duckdb` right after `dbt build --target ci` — zero Power BI Desktop, zero Fabric CU:
+     ```bash
+     node semantic_model/scripts/test_ossie_measures.mjs --db ci.duckdb
+     # Inspect generated SQL for one measure:
+     node semantic_model/scripts/test_ossie_measures.mjs --db ci.duckdb --measure "Generation MWh" --show-sql
+     ```
+   - Cover core filter contexts (grand total, by dimension, empty filter, time boundaries), run zero-arithmetic UI lint (`front_end/parity/page_lint.mjs`), and keep live XMLA checks (`check_model.py`, `parity_model.py`) as the final oracle for VertiPaq quirks (case-insensitivity, fixed-decimal division, reserved DAX variable names).
 4. **Adversarial review:** Never let the agent that writes SQL be the sole reviewer of its tests. Run an explicit adversarial pass comparing `spec.md` against `dbt/tests/` to find ways buggy SQL could pass all tests while violating a business rule.
 
 ---
@@ -84,19 +88,18 @@ Direct Lake transcodes **1 Parquet row group → 1 VertiPaq segment**. Enforce t
 
 ---
 
-## Step 5: One Semantic Model in Apache Ossie (Test Locally with `dax-sql`, Then Publish)
+## Step 5: One Semantic Model in Apache Ossie (Test Locally, Then Publish)
 
-- Define tables, keys, relationships, and measures **once** in `semantic_model/ossie.yaml`.
-- **Debug & verify measures locally before publishing:** Compile and run every DAX measure against local DuckDB via `dax-sql` (`node --test front_end/parity/repo.test.mjs`, or directly against `ci.duckdb`) to inspect generated SQL and catch filter-context, total, blank-row, and grain-switch bugs in seconds without touching Fabric capacity.
-- **Preferred publish (Lakehouse): Fabric's native Semantic Views REST API** (`--mode semantic-view`) — uploads `ossie.yaml` to `<lakehouse>/Context/Semantic Views/<view>/` and calls `POST /v1/workspaces/{ws}/lakehouses/{lh}/semanticViews/{view}/publish?beta=true` (zero Node, zero `model.bim`, zero `fabric-cicd`):
+- Author tables, keys, relationships, and DAX measures **once** in `semantic_model/ossie.yaml` (stay on `0.2.0.dev0` + `custom_extensions` while Fabric Semantic Views preview rejects `0.3.0.dev0`), and verify all measures locally via `test_ossie_measures.mjs` (Step 2) before publishing.
+- **Default for CI / Service Principals, Warehouses, and full `POWER_BI` extensions (`--mode tmsl`):** compiles `ossie.yaml` → `model.bim` via `ossie_to_bim.mjs` and publishes via `fabric-cicd` (supports `--lakehouse`, `--warehouse`, `--refresh`, and `--dry-run <dir>`):
   ```bash
   python semantic_model/scripts/deploy_model.py \
-    --mode semantic-view \
+    --mode tmsl \
     --ossie semantic_model/ossie.yaml \
     --workspace <ws-guid> \
     --lakehouse <lh-guid>
   ```
-- **Fallback (Warehouse, or Git-connected / private-link workspaces during preview):** `--mode tmsl` compiles `ossie.yaml` → `model.bim` via `ossie_to_bim.mjs` and publishes via `fabric-cicd` (supports `--warehouse <wh-guid>`, `--refresh`, and `--dry-run <dir>`).
+- **Preview option for interactive Pro/PPU users on standalone Lakehouses (`--mode semantic-view`):** uploads `ossie.yaml` (`0.2.0.dev0`) to `<lakehouse>/Context/Semantic Views/<view>/` and calls `POST /v1/workspaces/{ws}/lakehouses/{lh}/semanticViews/{view}/publish?beta=true` (zero Node / `model.bim` / `fabric-cicd`). Do **not** use for Service Principal CI/CD yet — preview currently rejects SPs with `HTTP 400: Free User cannot apply model changes` and ignores `custom_extensions`.
 
 ---
 
@@ -113,13 +116,15 @@ Direct Lake transcodes **1 Parquet row group → 1 VertiPaq segment**. Enforce t
 
 ## Known Platform & Tooling Traps (Required Workarounds)
 
+Full live-verified issue list: `doc/BUGS.md`. Apply these required workarounds:
+
 | Area | Known Gap / Upstream Issue | Required Workaround |
 |---|---|---|
-| **Fabric OIDC** | Fabric Workspace Identities cannot federate OIDC with GitHub yet (biggest CI/CD pain point in Fabric). | Use an Entra App Registration (Service Principal) with per-environment GitHub OIDC federated credentials. |
-| **Fabric Python Notebooks** | No Fabric Environment support and no Azure CLI (`az`) inside Python notebooks. | `pip install` pinned `dbt/requirements/<engine>.txt` per run; fetch tokens via `notebookutils.credentials.getToken(...)` in Fabric and `az login` locally. |
-| **Managed Fabric Spark** | Never install Spark/JVM/JARs locally to target Fabric Spark. `dbt-fabricspark` omits `dbt-spark` from dependencies; `1.13.5` breaks profiles without `database`. | Use Fabric's built-in Spark runtime over Livy (`type: fabricspark`, `method: livy`), pin `dbt-fabricspark==1.13.4` + explicit `dbt-spark`, set `readHeavyForPBI` and `DBT_FABRICSPARK_SKIP_OPTIMIZE=true`. |
-| **Fabric Warehouse (`dwh`)** | Official `dbt-fabric` uses pure-Python `mssql-python` (no ODBC needed), but Warehouse writes many smaller Parquet files (~2M-row row groups) with no custom sort/RG control. | Keep default V-Order enabled (`ALTER DATABASE ... SET VORDER = OFF` is irreversible) and document the Direct Lake layout trade-off. |
-| **`microsoft/fabric-cli` (`fab`)** | `#317`: `fab cp -r` fails on local dirs (no `fab sync`). `#316`: `fab job run-sch` twice creates duplicate enabled schedules. `#198`: missing `--wait`/`--json`. | Upload project trees via `azure-storage-file-datalake` (`fabric/deploy.py`), and `PATCH` schedules via Fabric REST API (or inspect `run-list --schedule` first). |
-| **DuckDB Iceberg** | `duckdb/duckdb-iceberg#1606`: `write.parquet.row-groups-per-file` is a no-op (rotates only by `write.target-file-size-bytes`). `#1842`: orphan removal does not delete on Azure/OneLake yet. | Size files via `write.target-file-size-bytes`; skip Azure orphan deletes in `maintain.py` until fixed upstream; verify Polars/Sail `write.parquet.*` support per release. |
-| **Fabric Semantic Views API (preview)** | `POST .../semanticViews/{view}/publish?beta=true` compiles Ossie YAML natively, but preview blocks Lakehouses in Git-connected, deployment-pipeline, or private-link workspaces, and does not cover Warehouses. | Use `--mode semantic-view` by default on standalone Lakehouses (zero Node/`model.bim`/`fabric-cicd`), and `--mode tmsl` as fallback for Warehouses or Git-connected workspaces. |
-| **Power BI REST `executeQueries` SP Auth** | Power BI REST `executeQueries` returns 401 to Service Principals on Direct Lake SSO models. | Query DAX over XMLA (ADOMD.NET) in CI (`check_model.py`, `parity_model.py`). |
+| **Fabric OIDC** | Fabric Workspace Identities cannot federate OIDC with GitHub yet. | Use an Entra App Registration (Service Principal) with per-environment GitHub OIDC federated credentials. |
+| **Fabric Python Notebooks** | No Fabric Environment support and no Azure CLI (`az`). | `pip install` pinned `dbt/requirements/<engine>.txt` per run; fetch tokens via `notebookutils.credentials.getToken(...)` in Fabric and `az login` locally. |
+| **Managed Fabric Spark** | Never install Spark/JVM/JARs locally. `dbt-fabricspark` omits `dbt-spark`; `1.13.5` breaks profiles without `database`. | Use Fabric's built-in Spark runtime over Livy (`type: fabricspark`, `method: livy`), pin `dbt-fabricspark==1.13.4` + explicit `dbt-spark`, set `readHeavyForPBI` and `DBT_FABRICSPARK_SKIP_OPTIMIZE=true`. |
+| **Fabric Warehouse (`dwh`)** | `dbt-fabric` uses pure-Python `mssql-python` (no ODBC), but Warehouse writes many smaller Parquet files (~2M-row row groups) with no custom sort/RG control. | Keep default V-Order enabled (`SET VORDER = OFF` is irreversible). |
+| **`microsoft/fabric-cli` (`fab`)** | `#317`: no recursive upload (`fab cp -r`). `#316`: `fab job run-sch` twice creates duplicate enabled schedules. `#198`: missing `--wait`/`--json`. | Upload project trees via `azure-storage-file-datalake` (`fabric/deploy.py`); `PATCH` schedules via Fabric REST API. |
+| **DuckDB Iceberg** | `duckdb/duckdb-iceberg#1606`: `write.parquet.row-groups-per-file` is a no-op. `#1842`: orphan removal does not delete on Azure/OneLake. | Size files via `write.target-file-size-bytes`; skip Azure orphan deletes in `maintain.py` until fixed upstream. |
+| **Fabric Semantic Views API (preview)** | Rejects Service Principals (`HTTP 400: Free User`), pins Ossie to `0.2.0.dev0`, ignores `custom_extensions`, and blocks Warehouses & Git/pipeline/private-link workspaces. | Use `--mode tmsl` by default for CI/SPs, Warehouses, and `POWER_BI` extensions; reserve `--mode semantic-view` for interactive user publish on standalone Lakehouses (`0.2.0.dev0`). |
+| **Power BI REST `executeQueries` SP Auth** | Returns HTTP 401 to Service Principals on Direct Lake SSO models. | Query DAX over XMLA (ADOMD.NET) in CI (`check_model.py`, `parity_model.py`). |

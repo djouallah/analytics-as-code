@@ -86,7 +86,7 @@ DBT_DUCKDB_PATH=ci.duckdb dbt build --target ci --project-dir dbt --profiles-dir
         <tr><td><code>prod</code> / <code>ci</code></td><td>DuckDB 2.0.1 (<code>dbt-duckdb</code>)</td><td>Best default for local dev &amp; lean 2-vCore Fabric Python notebooks.</td></tr>
         <tr><td><code>sail</code> / <code>polars</code> / <code>velox</code></td><td>LakeSail, Polars, Spark + Gluten/Velox</td><td>Single-node Rust / native C++ Iceberg engines on the same OneLake tables.</td></tr>
         <tr><td><code>fabricspark</code></td><td>Built-in Fabric Spark via Livy (<code>dbt-fabricspark</code>)</td><td>Managed enterprise Spark with <strong>zero Spark/JVM install</strong> and <code>readHeavyForPBI</code>.</td></tr>
-        <tr><td><code>dwh</code></td><td>Fabric Warehouse (<code>dbt-fabric</code>)</td><td>Official Microsoft T-SQL adapter (pure-Python <code>mssql-python</code>, no ODBC).</td></tr>
+        <tr><td><code>dwh</code></td><td>Fabric Warehouse (<code>dbt-fabric</code>, profile wired)</td><td>Official Microsoft T-SQL adapter (pure-Python <code>mssql-python</code>, no ODBC); add T-SQL models under <code>dbt/models/dwh/</code>.</td></tr>
       </tbody>
     </table>
 

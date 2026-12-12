@@ -62,7 +62,7 @@ def configure_sail_env() -> None:
 
 def main(argv: list[str]) -> int:
     if not argv:
-        raise SystemExit("usage: python scripts/run_sail.py <dbt args...>")
+        raise SystemExit("usage: python dbt/runners/run_sail.py <dbt args...>")
 
     configure_sail_env()
 

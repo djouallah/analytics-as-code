@@ -253,9 +253,9 @@
 
   <div class="view" id="view-dbt" hidden>
     <section class="panel">
-      <p>dbt-duckdb, run every hour by GitHub Actions: it downloads AEMO's files, loads them as they are published into
-        <code>landing</code>, and builds the <code>mart</code> tables (dimensions, facts, daily and monthly aggregates) that it
-        writes as Iceberg tables to OneLake. Everything a report reads is a <code>mart</code> table.
+      <p>Plain Python ingestion (<code>ingestion/ingest.py</code>) downloads AEMO's files, and dbt runs every hour to load
+        them as published into <code>landing</code> and build the <code>mart</code> Iceberg tables (dimensions, facts, daily
+        and monthly aggregates) in OneLake. Everything a report reads is a <code>mart</code> table.
         <a href="../dag/#!/overview?g_v=1" target="_blank" rel="noopener">Open the dbt docs</a></p>
       <iframe id="dag" title="dbt lineage"></iframe>
     </section>

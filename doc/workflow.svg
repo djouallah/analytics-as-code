@@ -154,7 +154,7 @@
   <!-- Apache Ossie Semantic View -->
   <rect x="1044" y="380" width="514" height="72" rx="10" fill="#251d2e" stroke="#da77f2" stroke-width="2"/>
   <text x="1301" y="411" class="t">Apache Ossie (ossie.yaml)</text>
-  <text x="1301" y="436" class="s">Native Fabric Semantic Views Publish API (Direct Lake on OneLake)</text>
+  <text x="1301" y="436" class="s">Direct Lake on OneLake (TMSL / Semantic Views API)</text>
 
   <!-- Arrow Ossie -> Consumers -->
   <line x1="1145" y1="452" x2="1145" y2="480" stroke="#b8bec6" stroke-width="1.8" marker-end="url(#arr)"/>

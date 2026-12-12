@@ -33,7 +33,7 @@ on-run-start:
 #   ONELAKE_TOKEN, ONELAKE_ENDPOINT, WAREHOUSE_PATH  -> profiles.yml (Iceberg attach) / dbt/runners/run_{sail,velox,polars}.py
 #   FILES_PATH                                       -> get_root_path/get_csv_archive_path macros
 #                                                       (the OneLake Files CSV archive)
-#   download_limit, process_limit                    -> staging download + fact ingestion batch size
+#   download_limit, process_limit                    -> ingestion/ingest.py download + fact ingestion batch size
 #   AZURE_TRANSPORT_OPTION_TYPE                      -> curl on GitHub runners, default elsewhere
 
 models:

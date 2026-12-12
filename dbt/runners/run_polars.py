@@ -79,7 +79,7 @@ def append_processed_files(batches: dict[str, list[str]]) -> None:
 
 def main(argv: list[str]) -> int:
     if not argv:
-        raise SystemExit("usage: python scripts/run_polars.py <dbt args...>")
+        raise SystemExit("usage: python dbt/runners/run_polars.py <dbt args...>")
 
     token = os.environ.get("ONELAKE_TOKEN", "").strip()
     if not token:

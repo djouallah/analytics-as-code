@@ -1,11 +1,11 @@
 # The semantic model, in Apache Ossie (https://github.com/apache/ossie, core-spec 0.2.0.dev0).
 # Measures are metrics in the DAX dialect. What Ossie has no place for (a relationship's
 # filter direction, a measure's table and format string, the Direct Lake partitions, ...) is in
-# POWER_BI extensions, as the TMSL properties: scripts/ossie_to_bim.mjs writes Power BI's
+# POWER_BI extensions, as the TMSL properties: semantic_model/scripts/ossie_to_bim.mjs writes Power BI's
 # model.bim from this file (dax-sql/formats/ossie.js), and the page reads it the same way.
 version: 0.2.0.dev0
 name: nem
-description: "Australia's National Electricity Market, over the Iceberg tables of the nem lakehouse, in Direct Lake: nothing is imported and no SQL endpoint is involved. Deployed by scripts/deploy_model.py, which writes the workspace and the lakehouse into the DirectLake expression. A quantity is one measure whatever the grain and whoever asks: the measures of fct_summary and fct_region pick the daily table or the 5-minute one themselves, by whether a time of day is asked for. Power BI and the dashboard's page (through its compiler) call the same measures."
+description: "Australia's National Electricity Market, over the Iceberg tables of the nem lakehouse, in Direct Lake: nothing is imported and no SQL endpoint is involved. Deployed by semantic_model/scripts/deploy_model.py, which writes the workspace and the lakehouse into the DirectLake expression. A quantity is one measure whatever the grain and whoever asks: the measures of fct_summary and fct_region pick the daily table or the 5-minute one themselves, by whether a time of day is asked for. Power BI and the dashboard's page (through its compiler) call the same measures."
 datasets:
   - name: dim_calendar
     source: mart.dim_calendar
@@ -709,7 +709,7 @@ datasets:
         data: '{"sourceLineageTag":"[mart].[fct_curtailment_region]","partitions":[{"name":"fct_curtailment_region","mode":"directLake","source":{"type":"entity","entityName":"fct_curtailment_region","expressionSource":"DirectLake","schemaName":"mart"}}]}'
   - name: fct_summary_daily
     source: mart.fct_summary_daily
-    description: "Energy per unit and day: fct_summary one grain up, whole days only (a day is written once the next-day files hold all of it). The measures of fct_summary read this table when no time of day is asked for: output_mwh, charging_mwh and revenue are the day's sums of what they sum at 5 minutes, so the answer is the same. mwh (net) and price (the day's average) are not the same numbers and no measure reads them: they are kept for the dashboard's Analyze tab, which is SQL."
+    description: "Energy per unit and day: fct_summary one grain up, whole days only (a day is written once the next-day files hold all of it). The measures of fct_summary read this table when no time of day is asked for: output_mwh, charging_mwh and revenue are the day's sums of what they sum at 5 minutes, so the answer is the same. mwh (net) and price (the day's average) are not the same numbers and no measure reads them: they are kept for the dashboard's Explore tab, which is SQL."
     fields:
       - name: DUID
         expression:

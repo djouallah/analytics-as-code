@@ -45,7 +45,7 @@ WHERE l.csv_filename IS NOT NULL
 
 {#-- The batch of a fact's first build when its log has no file yet (a new lakehouse, a source
      that could not be reached): an empty file, as read_csv refuses an empty list ("needs at
-     least one file", duckdb 2.0.0.dev2610011535). The facts give read_csv every column and
+     least one file", DuckDB 2.0+). The facts give read_csv every column and
      detect nothing, so it reads no rows and the table is created, empty, with its columns,
      for the models built on it. record_processed_files leaves it out. --#}
 {% macro no_archive_file() -%}/tmp/iceberg_as_code_no_files.csv{%- endmacro %}

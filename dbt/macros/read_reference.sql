@@ -1,9 +1,8 @@
 {#-- A reference file of Files/csv/duid/ (source duid_reference) read as text, or no rows with
      the given columns while the file is not there: the MMSDM tables (genunits, dualloc,
      interconnector) come from nemweb, and a new lakehouse whose first downloads failed has
-     no previous copy to keep (stg_csv_archive_log). The run says so. dim_duid and
-     dim_interconnector are insert-only: a unit added while dualloc/genunits were missing keeps
-     a NULL CO2eFactor until a rebuild=dim_duid. --#}
+     no previous copy to keep (ingestion/ingest.py). The run logs this. dim_duid updates changed
+     rows on the next run once reference files arrive; dim_interconnector is insert-only. --#}
 {% macro read_reference(name, columns) -%}
 {%- set path = source('duid_reference', name) -%}
 {%- if execute and flags.WHICH in ('run', 'build', 'retry')

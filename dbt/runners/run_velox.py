@@ -296,7 +296,7 @@ def shutdown_jvm() -> None:
 
 def main(argv: list[str]) -> int:
     if not argv:
-        raise SystemExit("usage: python scripts/run_velox.py <dbt args...>")
+        raise SystemExit("usage: python dbt/runners/run_velox.py <dbt args...>")
 
     spark = start_velox_session()
     try:

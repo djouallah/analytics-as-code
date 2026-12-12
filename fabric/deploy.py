@@ -21,12 +21,10 @@ fabric/items/ elsewhere.
 deploy_fabric.yml runs it, then deploys the front end (the Fabric apps) into the same
 workspace. The mechanism is the sibling repo's (fabric-medallion-dbt, .github/scripts/deploy.py):
 
-  1. THE ITEMS in fabric/items/ are published with fabric-cicd: the lakehouse `nem`
-     (schema-enabled), the notebook `run` and the pipelines that call it, `run_pipeline`
-     (command=run, the load; at 21:00 UTC, or with maintain=true, then command=maintain, the
-     table maintenance) and `test_pipeline` (command=test). The timeouts are the
-     pipelines' activity policies. fabric-cicd rewrites the logical ids and the zero workspace
-     id they name each other by.
+  1. THE ITEMS in fabric/items/ are published via `fab deploy --config` (ms-fabric-cli):
+     the lakehouse `nem` (schema-enabled), the notebook `run`, and the pipelines `run_pipeline`
+     (command=run; at 21:00 UTC or maintain=true, then command=maintain) and `test_pipeline`
+     (command=test -> command=refresh). Activity policies hold the timeouts.
   2. THE PROJECT goes to nem/Files/project as a folder, file by file: what the `run` notebook
      copies and runs (the dbt project, ingestion, and catalog/maintain.py, the table maintenance). HEAD and not the working tree, so a laptop and CI upload the same files.
      The folder is deleted first: a model removed from the repo must not survive there.

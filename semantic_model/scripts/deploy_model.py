@@ -3,18 +3,19 @@ Power BI Direct Lake SemanticModel item.
 
 Two publish modes:
 
-  1. Native Fabric Semantic Views REST API (`--mode semantic-view`, Lakehouse):
-     Uploads the Ossie YAML to `<lakehouse>/Context/Semantic Views/<view>/` and calls
-       POST https://api.fabric.microsoft.com/v1/workspaces/{ws}/lakehouses/{lh}/semanticViews/{view}/publish?beta=true
-     Fabric itself validates the YAML against the lakehouse, compiles TMDL into
-     `SystemContext/Semantic Views/<view>/`, and creates or updates the read-only Direct Lake
-     semantic model — zero Node, zero `model.bim`, zero `fabric-cicd`.
-     (Preview constraints: requires a Lakehouse in a workspace not connected to Git,
-     deployment pipelines, Power Platform solutions, or workspace-level private links.)
-
-  2. TMSL via `fabric-cicd` (`--mode tmsl`, default for Warehouse or Git-connected workspaces):
+  1. TMSL via `fabric-cicd` (`--mode tmsl`, default):
      Converts Ossie YAML -> `model.bim` via `semantic_model/scripts/ossie_to_bim.mjs` and
-     publishes via `fabric-cicd`.
+     publishes via `fabric-cicd`. Works with Service Principals, Lakehouses, Warehouses,
+     and full `POWER_BI` extensions (`bothDirections`, `formatString`, `isHidden`).
+
+  2. Native Fabric Semantic Views REST API (`--mode semantic-view`, Lakehouse preview):
+     Uploads the Ossie YAML (`0.2.0.dev0`) to `<lakehouse>/Context/Semantic Views/<view>/` and calls
+       POST https://api.fabric.microsoft.com/v1/workspaces/{ws}/lakehouses/{lh}/semanticViews/{view}/publish?beta=true
+     Fabric validates the YAML against the lakehouse and publishes a read-only Direct Lake
+     semantic model — zero Node, zero `model.bim`, zero `fabric-cicd`.
+     (Preview constraints: rejects Service Principals with HTTP 400 Free User, pins Ossie to
+     `0.2.0.dev0`, ignores `custom_extensions`, targets standalone Lakehouses only, and blocks
+     workspaces with Git, deployment pipelines, Power Platform solutions, or private links.)
 
 Examples:
     # Native Fabric Semantic Views REST API (no Node / no model.bim / no fabric-cicd):

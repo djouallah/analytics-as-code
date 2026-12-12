@@ -25,20 +25,19 @@
   switching engines only swaps the transformation layer.
 - **Layout:** `ingestion/` (engine-neutral AEMO download), `dbt/` (`dbt_project.yml`, `profiles.yml`,
   `models/`, `macros/`, `tests/`, `runners/`, `requirements/`), `catalog/` (Iceberg maintenance,
-  rebuild & probes), `fabric/` (`deploy.py` and `items/`), `semantic_model/` (`ossie.yaml` and
-  Power BI `scripts/`), and `front_end/` (`shared/`, `clients/`, `build/`, `parity/`). Shared Node
-  deps (`dax-sql`, `yaml`) live in root `package.json`.
+  rebuild & Parquet layout audit), `fabric/` (`deploy.py` and `items/`), `semantic_model/` (`ossie.yaml` and
+  Power BI `scripts/`), `front_end/` (`shared/`, `clients/`, `build/`, `parity/`), `website/` (tutorial site).
+  Shared Node deps (`dax-sql`, `yaml`) live in root `package.json`.
 - **Schemas:** `mart` (the dimensions and the tables the semantic model reads) / `landing`
   (the raw facts, staging)
 - **Keep the source as raw as possible; transform in the next layer.** A source table holds
   what the feed published, as published. Combining, interpolating, filling in and reshaping
   for reporting happen in a derived table built from it, never in the source.
-- **Writes are insert-only merges** (`WHEN MATCHED DO NOTHING`), from when the OneLake
-  catalog rejected a commit mixing delete files + data files (BadRequest 400). It no longer
-  does: a `MERGE` that updates and deletes, an `UPDATE` and a `DELETE` now commit (see
-  "Row-replacing writes"), so insert-only is now a choice per model, not a constraint. Same
-  pattern as the sibling repo (dbt-fabric). `dim_calendar` is a plain
-  `append` — its NOT-IN filter keeps existing dates out; it runs to `current_date + 2 years`.
+- **Row-replacing writes vs. insert-only:** OneLake's Iceberg catalog accepts `UPDATE`,
+  `DELETE`, and `MERGE` with update+delete actions (DuckDB 2.0+). `dim_duid` updates changed
+  rows in place and `fct_curtailment_region` updates/deletes atomically in one `MERGE`;
+  immutable history facts stay insert-only (`WHEN MATCHED DO NOTHING`). `dim_calendar` is a
+  plain `append` — its NOT-IN filter keeps existing dates out; it runs to `current_date + 2 years`.
 
 ## The sibling repo
 [`dbt-fabric`](https://github.com/djouallah/dbt-fabric) runs the same AEMO models on other
@@ -73,135 +72,23 @@ Four deliberate local differences, all of which must survive a port:
   `target.name != 'ci'` — the sibling's are unconditional and would break that target.
 
 ## Architecture
-1. `stg_csv_archive_log.py` (Python model) downloads AEMO + GitHub data and archives the
-   gzipped CSVs **to OneLake Files** (`FILES_PATH`, i.e. the `nem` lakehouse's `Files/csv/`),
-   alongside a durable `Files/csv_archive_log.parquet`. The archive is durable, so there is no
-   reconciliation code: an interrupted run is picked up by the next one.
-2. **No daily/intraday split.** Every hourly pass does every feed (the daily files,
-   intraday SCADA, intraday DispatchIS, the monthly interconnector archive, rooftop current /
-   weekly / monthly) plus the DUID reference, self-gated on data rather than on a schedule:
-   each DUID reference file is downloaded when its log row is 24h old; the Daily_Reports folder
-   is only listed while the log lacks yesterday's (Brisbane) next-day file; and the backfills
-   (the GitHub historical listing, the monthly archives, the weekly rooftop archives) only run
-   when that listing ran and returned fewer than `download_limit` new daily files. `download_limit` is per feed.
-   **A source that fails skips itself, not the run**: a nemweb folder that can't be listed,
-   or a reference file that can't be fetched, prints a `::warning::` and that feed downloads
-   nothing this pass; the previous reference file and its log row stay. The model must not
-   raise for it: every fact `ref`s this model, so one unreachable site (the WA one, or
-   `ROOFTOP_PV/ACTUAL` once AEMO removes it) would skip all seven facts. A failed write to
-   OneLake still raises.
-   The DUID refresh saves the generator sheet of AEMO's **NEM Registration and Exemption
-   List** (the newest copy archived weekly in `djouallah/aemo_data/data/duid/registration/`) as
-   `Files/csv/duid/registration.csv`. `dim_duid` takes its NEM units from two files only: that
-   list, and `duid_unregistered.csv` (`djouallah/aemo_data`), the units in the data that the
-   list doesn't have (closed plant, replaced DUIDs, non-scheduled units; about 100). That file
-   is generated, not typed, from AEMO's MMSDM registration history (`DUDETAILSUMMARY`,
-   `DUALLOC`, `GENUNITS`, `STATION`, `PARTICIPANT`); its commits say how, and some small loads
-   AEMO gives no energy source for have a region and no fuel. It is a snapshot: a unit that
-   leaves the list later stays in `dim_duid` (the merge deletes nothing), but a `rebuild=dim_duid` loses it
-   until the file is regenerated. **Missing or wrong units are fixed in that file, never in
-   dbt** — `dim_duid` has no fallback.
-   The same refresh keeps three tables of the newest MMSDM month (`genunits.csv`,
-   `dualloc.csv`, `interconnector.csv`; last month's archive, or the one before while it is
-   not out). They hold every DUID and genset that ever ran, registered or not:
-   `dim_duid.CO2eFactor` comes from them for every unit, and `dim_interconnector` from the
-   last.
-3. Work is discovered from the **log table**, not a filesystem glob: each fact model's pre-hook
-   (`dbt/macros/pending_archive_files.sql`) builds its path list from
-   `SELECT DISTINCT stg_csv_archive_log.archive_path` filtered by `NOT EXISTS` against
-   **`landing.processed_files`** (not `NOT IN`: one NULL would stop every load), newest first
-   (`ORDER BY archive_path DESC LIMIT process_limit`; that is path order, so newest first
-   within a source folder, and for a model that reads several folders one folder after the
-   other). `processed_files` (`model, csv_filename, processed_at`) is appended by each
-   fact's post-hook (`dbt/macros/record_processed_files.sql`, outside the model's transaction)
-   with the files its batch merged: a file counts as processed once its batch committed,
-   whether or not it yielded a row. Anti-joining against the fact's own `file` column
-   instead would be a full scan of the fact over OneLake, twice per model per run. A
-   `rebuild=<fact>` appends a reset row (`csv_filename` NULL) for it, so only files
-   processed after the reset count and the refill reads the whole archive again. The
-   table's first build seeds it from the facts' `file` columns (`rebuild=processed_files`
-   reseeds it); the `assert_all_*files_processed_*` tests still compare the log to the
-   facts. The DISTINCT is load-bearing: the log table is append-only and can hold a file
-   more than once, and MERGE only dedupes against the target, never within a batch —
-   without it a backlog is read 2-N times per batch and turns into duplicate keys.
-   **The mart models decide their dates the same way, without scanning:**
-   `MIN`/`MAX` of a date column come from the Iceberg manifests
-   (`dbt/macros/date_bounds.sql`, `iceberg_column_stats()`), and the dates a run recomputes are
-   written into the SQL as literals, so every scan of a big table carries a constant `DATE`
-   filter that duckdb-iceberg prunes data files on. The pinned 2.0 build also prunes on a
-   subquery or a join (a runtime min/max filter: `fct_scada`, 3 of 160 files, run
-   38255990890, 2026-10-12), but the literals stay: `MAX(DATE)` of the table itself still
-   reads it whole (87 s), a model decides at compile time whether it has anything to write
-   (`nothing_to_do()`), and a refill's two ranges would become one min/max spanning every
-   file between them. Each model logs the bounds it read and the ranges
-   it chose, so a run's log says what it decided. The `ci` target (no Iceberg) reads plain
-   `MIN`/`MAX`.
-   The staging model appends only the rows the Iceberg table is missing (anti-join on
-   source_type/source_filename/csv_filename against `dbt.this`). Appending the whole log every
-   run would grow the table by its own size 48 times a day, until the OneLake catalog answers
-   HTTP 500 to every load and commit of it. `Files/csv_archive_log.parquet` is the durable
-   log and the only source of truth — the Iceberg table is a materialization, rebuildable
-   from it.
-4. The Fabric pipeline `run_pipeline` on `power` runs `dbt run` hourly (the Python notebook
-   `run`, see "The whole stack in one workspace"; until 2026-11-24 `process_data.yml`, now
-   dispatch-only for `rebuild`/`debug`/`backfill_rooftop`), and `test_pipeline` the tests
-   daily at 21:15 UTC, writing straight
-   to the OneLake Iceberg catalog. No `dbt run-operation` anywhere — there are no operation
-   macros.
-5. **Maintenance:** in Fabric, the second activity of `run_pipeline`: after the 21:00 UTC
-   load (or any run with the pipeline parameter `maintain=true`), the notebook `run` with
-   `command=maintain` runs `catalog/maintain.py` on DuckDB, with the `iceberg` extension from
-   `core_nightly` (duckdb-iceberg main built for the installed DuckDB; the release's expiry
-   only drops snapshots from the metadata). The deploy uploads it with the dbt project. One
-   table at a time, every table of the `landing` and `mart` namespaces:
-   1. **compact**: `iceberg_rewrite_data_files`, data files to 128 MiB, a group of at least
-      5 files; the position deletes fully applied by the files it rewrites are removed in the
-      same commit. Deletes left pointing at nothing stay, as with Spark's default (DuckDB's
-      compaction before 2026-10-27 left 520 such files on `fct_curtailment_region`: watch the
-      delete-file counts in the log);
-   2. **expire**: `iceberg_expire_snapshots`, snapshots older than a day (the current one
-      kept), and the files only they reached deleted (`clean_expired_files`, on by default,
-      duckdb-iceberg PR #1753; best effort: a failed delete is logged by DuckDB, not raised).
-      From inside Fabric, OneLake answers some Delete Blob calls with 200 OK instead of 202
-      (2026-11-27); check the first runs' logs for files left behind.
-   No orphan pass: duckdb-iceberg's `iceberg_remove_orphan_files` deletes only on local paths
-   and `s3://` (duckdb/duckdb-iceberg#1842, fix in PR #1872). Until 2026-12-07 the pass ran on
-   a committed iceberg-go binary (`scripts/maintain/`, removed), which on 2026-12-03 deleted
-   live files of `fct_interconnector` and `fct_curtailment_region`: OneLake names a file in an
-   id form and a name form, and two hourly loads (2026-11-28, 2026-11-29) wrote name-form
-   paths. The notebook's `catalog_check` still logs any path not in the id form. When the
-   orphan pass comes back, it must refuse a file a snapshot references under either spelling.
-   Order is not negotiable: a rewrite leaves the previous snapshots pointing at the files it
-   replaced, so expiry is what makes compaction worth anything. The script opens a fresh
-   connection per table with the token in `ONELAKE_TOKEN_FILE`, which a thread in the
-   notebook rewrites every 5 minutes. It reads each table's data files, delete files and
-   snapshots from the catalog before and after (`Files/logs/maintain.log`) and keeps a JSON
-   record (`Files/logs/maintenance.json`). Every step commits optimistically, so it must not
-   overlap a load: `run_pipeline`'s concurrency 1 sees to it (the 22:00 run waits). It runs
-   only after a load that succeeded. The notebook does not raise when the script fails, and
-   the script exits 1 only when every table errored: maintenance must never fail the
-   pipeline. The price is that a step that has stopped working only shows in its log.
-
-## Row-replacing writes
-Until October 2026 the OneLake catalog rejected a commit that mixed delete files with data
-files (`BadRequest 400`): an `UPDATE`, a `MERGE` that updates or deletes, a `DELETE` and an
-`INSERT` in one transaction. Hence the insert-only merges, and replacing rows as two commits
-(`fct_curtailment_region`'s pre-hook `DELETE`, then its merge, until 2026-10-17), which
-were not atomic.
-On 2026-10-17 `power`'s catalog accepted all of them from duckdb `2.0.0.dev2610161340`
-(duckdb-iceberg `10eafd0b`), the right rows each time (`probe_catalog.yml`, run
-38993625254): a `MERGE` that updates and inserts, one that also deletes
-(`WHEN NOT MATCHED BY SOURCE ... THEN DELETE`), an `UPDATE` and a `DELETE`, one snapshot each
-(duckdb-iceberg#1581, #1584), and a `DELETE` and an `INSERT` in one transaction (two
-snapshots, one commit). fabriccat's catalog gives the same. The first attempt of that run
-timed out on the commit of the deleting `MERGE` (HTTP POST timeout) and the re-run passed:
-one transient so far, but watch for it. The previous build, `dev2610011535`, cannot run a
-`MERGE` with two update/delete actions at all (duckdb refuses it). Re-run
-`probe_catalog.yml` after a new duckdb release.
-
-The full catalog capability probe (CREATE/INSERT/DELETE/UPDATE/MERGE/DROP and the rest, per
-engine) lives in the user's **separate repo**; `probe_catalog.yml` here covers only the
-row-replacing writes, with this repo's pin, on `power`.
+1. `ingestion/ingest.py` (standalone Python: `obstore`, `pyarrow`, `python-calamine` — zero query-engine dependency) downloads AEMO + GitHub data and archives gzipped CSVs **to OneLake Files** (`FILES_PATH`, i.e. the `nem` lakehouse's `Files/csv/`), alongside the durable `Files/csv_archive_log.parquet`. Because the archive and log live in durable object storage, there is no reconciliation code: an interrupted run is picked up by the next one.
+2. **No daily/intraday split.** Every hourly pass checks every feed (daily files, intraday SCADA, intraday DispatchIS, monthly interconnector archive, rooftop current/weekly/monthly) plus DUID references, self-gated on data:
+   - Each DUID reference file refreshes when its log row is 24h old.
+   - `Daily_Reports` is listed only while the log lacks yesterday's (Brisbane) next-day file.
+   - Backfills (GitHub historical listing, monthly archives, weekly rooftop archives) run only when that listing ran and returned fewer than `download_limit` new daily files (`download_limit` is per feed).
+   - **A source that fails skips itself, not the run:** an unreachable nemweb folder or reference file prints `::warning::` and downloads nothing this pass; previous reference files and log rows stay intact. A failed write to OneLake still raises.
+   - The DUID refresh saves the generator sheet of AEMO's **NEM Registration and Exemption List** (weekly copy in `djouallah/aemo_data/data/duid/registration/`) as `Files/csv/duid/registration.csv`. `dim_duid` takes NEM units from two files only: `registration.csv` and `duid_unregistered.csv` (`djouallah/aemo_data`, generated from MMSDM history). **Missing or wrong units are fixed in `duid_unregistered.csv`, never in dbt** — `dim_duid` has no fallback. The same refresh saves `genunits.csv`, `dualloc.csv`, and `interconnector.csv` from the newest MMSDM month (`dim_duid.CO2eFactor` and `dim_interconnector`).
+3. **Work discovery without full scans:** each fact model's pre-hook (`dbt/macros/pending_archive_files.sql` / `sail_read_csv.sql` / `polars_read_csv.sql`) reads `SELECT DISTINCT archive_path` from `Files/csv_archive_log.parquet` (`archive_log()`) filtered by `NOT EXISTS` against **`landing.processed_files`** (never `NOT IN`: one NULL stops every load), newest first (`ORDER BY archive_path DESC LIMIT process_limit`). `processed_files` (`model, csv_filename, processed_at`) is appended after commit whether or not a file yielded rows. A `rebuild=<fact>` appends a reset row (`csv_filename` NULL) so only files processed after the reset count. The `DISTINCT` is load-bearing because `csv_archive_log.parquet` can list a file more than once and `MERGE` only dedupes against the target, not within a batch.
+   **Mart date bounds come from Iceberg manifests (`dbt/macros/date_bounds.sql`, `iceberg_column_stats()`):** dates to recompute are rendered as SQL literals so every scan prunes data files and `nothing_to_do()` can skip empty runs at compile time. The `ci` target (plain DuckDB) falls back to plain `MIN`/`MAX`.
+4. **Scheduling & operations:**
+   - GitHub Actions `process_data.yml` runs hourly (`sail` by default; `duckdb`, `velox`, `polars`, plus `rebuild`, `debug`, and `backfill_rooftop` selectable on dispatch).
+   - Fabric `run_pipeline` runs `run.ipynb` (`command=run`, selectable engine) hourly when scheduled and `command=maintain` after the 21:00 UTC load; `test_pipeline` runs `dbt test` daily at 21:15 UTC and triggers `command=refresh` on the Power BI semantic model only when tests pass.
+   - GitHub Actions `table_maintenance.yml` (dispatch-only) runs `dbt test` (v1 or Rust v2 Fusion), pure-SQL `dbt run-operation maintain_tables` (`dbt/macros/maintain_tables.sql`), and `catalog/check_parquet_layout.py`.
+5. **Maintenance (`catalog/maintain.py`):** runs in `run_pipeline` at 21:00 UTC (or `maintain=true`) on DuckDB with `FORCE INSTALL iceberg FROM core_nightly` (needed so expiry deletes freed files). Per table across `landing` and `mart`:
+   1. **compact:** `iceberg_rewrite_data_files` (128 MiB target, `min_input_files => 5`); removes position deletes fully absorbed by rewritten files.
+   2. **expire:** `iceberg_expire_snapshots` older than 1 day (`retain_last => 1`, `clean_expired_files` on by default).
+   Order is mandatory: compaction before expiry. No orphan pass yet (`duckdb/duckdb-iceberg#1842`: Azure/OneLake unsupported). The notebook's `catalog_check` warns if any table path uses OneLake's name form instead of id form. Uses `ONELAKE_TOKEN_FILE` refreshed every 5 min, logs to `Files/logs/maintain.log` and `Files/logs/maintenance.json`, and never fails the pipeline unless every attempted table errors.
 
 ## Auth (GitHub Actions) — no secrets
 OIDC only: `azure/login@v2` with a federated credential, then each job mints a short-lived
@@ -484,10 +371,11 @@ import is of the staged tree (`semantic/query.js` imports `./dax-sql/src/index.j
   it on its own. It is in the unit picker, search and Explore; not on the map (no position)
   and not in `[Units]`.
 - `semantic_model/ossie.yaml` is the semantic model (see "The semantic model"), in
-  [Apache Ossie](https://github.com/apache/ossie) (core-spec 0.3.0.dev0), edited by hand:
+  [Apache Ossie](https://github.com/apache/ossie) (`0.2.0.dev0`, edited by hand; kept on
+  `0.2.0.dev0` because Fabric Semantic Views preview rejects `0.3.0.dev0`):
   datasets, fields, keys, relationships, and the measures as metrics (portable SQL where
   equivalent, DAX dialect otherwise).
-  What Ossie has no place for is in `POWER_BI` `nonportable_extensions`: a relationship's
+  What Ossie has no place for is in `POWER_BI` `custom_extensions`: a relationship's
   `crossFilteringBehavior` (`dim_duid` → `dim_region`, `bothDirections`; apache/ossie#580 asks
   Ossie for a property) and `relyOnReferentialIntegrity`, a measure's `table` and `formatString`,
   the Direct Lake partitions, `compatibilityLevel` 1604. dax-sql's reader (`dax-sql/formats/ossie.js`)
@@ -739,9 +627,8 @@ else: no import, no file written for it.
   **A table's position deletes are applied by its view**: its delete files are read once per
   session into a table `__deletes_<table>` (the data file's local name and `pos`), and the
   view is `read_parquet(..., filename = '__file', file_row_number = true)` `ANTI JOIN` it on
-  the file and the row (both 0-based). On `power` (2026-10-28) the same rows as
-  `iceberg_scan`, on 1.5.6 and 2.0: `fct_curtailment_region` and `dim_duid`, the two tables
-  that have delete files. A table with a file that is not position deletes (an equality
+  the file and the row (both 0-based) — matching `iceberg_scan` on `fct_curtailment_region`
+  and `dim_duid`. A table with a file that is not position deletes (an equality
   delete, or a deletion vector) fails to open (`scan` in its record): no fallback to
   `iceberg_scan`. DuckDB writes neither. A record from an earlier visit that fails to open is
   dropped and the table planned again, once. The record holds paths only, never a SAS.
@@ -791,11 +678,6 @@ else: no import, no file written for it.
   `dim_region`'s three files behind the large tables' hundreds of manifests; now it runs at 7 s.
 - **DuckDB's Parquet footer cache is on** (`parquet_metadata_cache`): Iceberg files never
   change once written.
-- **Timings, cold, conformance-oracle's small `nem`, function call excluded, measured before
-  the snapshot records, the whole-file store and `warmExtensions`:** charts drawn in 15 to
-  17 s on 1.5.6 (loading the extensions 3.2 s, opening the 15 tables 5.4 s), 14 to 15 s on
-  2.0 (0.7 s and 1.6 s). It was 48 s with lazy opening alone, and 70 to 79 s when
-  every view was created up front.
 - **The function's answer is kept for about 55 minutes** (`catalog.js`), in that viewer's
   `localStorage`. A reload within it calls no function, starts without a session, reads the
   same snapshots, and gets cache hits (same URLs). A tab open longer gets a new SAS before
@@ -869,63 +751,17 @@ by `data.js` itself, `wait` in the queue and `ms` the query alone, the engine in
 download. The owner clicks Copy; read it with `Get-Clipboard`, which has no length limit.
 
 ### The whole stack in one workspace
-`deploy_fabric.yml` (dispatch: `tenant_id`, `workspace_id`, empty for the fabriccat test
-workspace, `TEST_WS_ID`; and a tick per part, all on by
-default: `data`, `semantic_model`, `ossie`, `fabric_app_vertipaq`,
-`fabric_app_iceberg`; and `test` and `schedule`, off by default) installs the project into one
-Fabric workspace. On `power` that is the production load (since 2026-11-24, in place of
-`process_data.yml`'s schedule): a change to `dbt/` reaches it only by a
-dispatch with `data`, which uploads HEAD's project and runs it once. Elsewhere it is an
-independent copy: the mechanism of the sibling
-`fabric-medallion-dbt` (`.github/scripts/deploy.py`), ported. `fabric/deploy.py`:
-- publishes `fabric/items/` with fabric-cicd: the lakehouse `nem` (schema-enabled), the
-  Python notebook `run` (default size, 2 vCores) and the pipelines that call it,
-  `run_pipeline` (`command=run`, activity timeout 1:30, process_data.yml's 90 minutes) and
-  then, at 21:00 UTC or with `maintain=true`, `command=maintain` (1:30), and
-  `test_pipeline` (`command=test`, 1:00), each with concurrency 1 (a run that comes due while
-  one runs waits) and no retry; the timeouts are the activities';
-- uploads the dbt project and the maintenance binary (`git archive HEAD`) to
-  `nem/Files/project`, with a `COMMIT` file;
-- runs `run_pipeline` once and waits: the model names tables a first run creates; with
-  `maintain`, that run (one even without `data`) does the table maintenance and the deploy
-  prints its log; with `test`, `test_pipeline` too;
-- publishes the model with `deploy_model.main()`, on that lakehouse;
-- copies HEAD's `semantic_model/ossie.yaml` to `nem/Files/semantic_model/ossie.yaml`, its
-  `{WS_ID}`/`{LH_ID}` replaced by the workspace's and lakehouse's ids (its own tick, `ossie`:
-  a file copy, no Power BI);
-- with `schedule`, runs `run_pipeline` hourly on the hour and `test_pipeline` daily at
-  21:15 UTC; without it, turns their schedules off (the test
-  workspace, `conformance-oracle` in fabriccat, must not spend CU every hour). A run with
-  no part ticked only sets the schedule.
-- `run_pipeline` passes the notebook 200 and 300 files per feed per run on `power`
-  (`download_limit`, `process_limit`, process_data.yml's), 10 elsewhere; the notebook mints a
-  OneLake token before each dbt command, and writes its log to `nem/Files/logs/<command>.log` too, whose end the deploy prints when the
-  pipeline fails (the notebook's output stays in Fabric). nemweb answers 403 to most
-  downloads from Fabric (2026-10-14), so such a lakehouse holds little data; a fact with no
-  file is created empty, and the MMSDM dimensions build without their files.
-Then the workflow deploys `front_end/clients/fabric_apps/powerbi_vertipaq/` (item `vertipaq`), its connector
-naming the model `nem` of the same workspace, and `front_end/clients/fabric_apps/duckdb_iceberg/` (item
-`iceberg`, CI's own: the laptop's refuses another owner), its `CATALOG_URL` the same
-workspace's lakehouse `nem`. The workspace must exist, on a capacity in a
-region with Fabric apps (preview); the login is the repo's Entra app of that tenant
-(`AZURE_*` or `LAKE_*`), any other tenant fails at the first step.
-The notebook does what `process_data.yml` did: the same env contract (from `notebookutils`:
-the workspace, the lakehouse's id, a storage token), `pip install -r dbt/requirements/duckdb.txt`, and
-the same two `dbt run --target prod`; or `dbt test`. No `rebuild`, maintenance or `.duckdb`
-import there: those stay on GitHub. No GitHub token either: the backfill listings and the
-DUID registration list go anonymous (they are opportunistic, a refused call skips them).
-`import_data.yml` runs hourly at :45 for the newest days (it ran on Process Data's
-completion), daily at 20:00 for everything.
+`deploy_fabric.yml` (dispatch: `tenant_id`, `workspace_id`, empty for `TEST_WS_ID` `conformance-oracle`; engine choice `duckdb`/`sail`/`fabricspark`/`dwh`, plus ticks for `data`, `maintain`, `test`, `schedule`, `semantic_model`, `ossie`, `fabric_app_vertipaq`, `fabric_app_iceberg`) installs the project into one Fabric workspace via `fabric/deploy.py`:
+- publishes `fabric/items/` via `ms-fabric-cli` (`fab deploy --config`): the schema-enabled lakehouse `nem`, Python notebook `run` (2 vCores), `run_pipeline` (`command=run` 1:30 timeout, then `command=maintain` 1:30 at 21:00 UTC or `maintain=true`), and `test_pipeline` (`command=test` 1:00 → `command=refresh` 0:20 gated on `dbt test` succeeding), each concurrency 1 with no retry;
+- uploads `dbt/`, `ingestion/`, and `catalog/maintain.py` (`git archive HEAD`) + `COMMIT` to `nem/Files/project` via `azure-storage-file-datalake` (workaround for `microsoft/fabric-cli#317`);
+- runs `run_pipeline` once (and `test_pipeline` if `test=true`) and waits, printing the tail of `nem/Files/logs/<command>.log` on failure;
+- publishes the semantic model with `deploy_model.main()` (`--mode tmsl` by default so Service Principals and `POWER_BI` extensions work);
+- copies HEAD's `semantic_model/ossie.yaml` (with `{WS_ID}`/`{LH_ID}` substituted) to `nem/Files/semantic_model/ossie.yaml`;
+- sets or disables schedules via Fabric REST API (`PATCH` workaround for `microsoft/fabric-cli#316`): `run_pipeline` hourly, `test_pipeline` daily 21:15 UTC.
+- `run_pipeline` passes `download_limit`/`process_limit` (200/300 on `power`, 10 elsewhere) and `engine`. `run.ipynb` installs `ingestion/requirements.txt` + `dbt/requirements/<engine>.txt`, mints a fresh OneLake token per step via `notebookutils.credentials.getToken("storage")`, runs `ingestion/ingest.py` + the two dbt steps (`--exclude tag:powerbi`, then `--select tag:powerbi`), or `dbt test`, `catalog/maintain.py`, or Power BI model refresh. Note: `dwh` is profile-wired only (`dbt/models/dwh/` T-SQL models not yet added).
+Then the workflow deploys `front_end/clients/fabric_apps/powerbi_vertipaq/` (item `vertipaq`, connector to workspace model `nem`) and `front_end/clients/fabric_apps/duckdb_iceberg/` (item `iceberg`, `CATALOG_URL` pointing at workspace lakehouse `nem`).
 
-**The VertiPaq app** is the page with the deployed semantic model as its engine (Power BI in
-Direct Lake over the `mart` tables, no DuckDB, no copy of the data). Its
-`site/storage/data.js` sets `engine: 'dax'`, and the compiler's `createModel` then sends each
-query's DAX (`toDax`) to it as it is, with no views and no SQL; with no `needs`, the page
-leaves out Explore. The route to the model is a Rayfin connector of type
-`fabric-semanticmodel` (`executeQuery`, delegated): the app's backend runs the query on the
-model as the signed-in user, so the browser holds no Power BI token. Not deployed in
-`power` yet: Fabric answered `403 The feature is not available` there (microsoft/rayfin#8)
-until the tenant's admin setting for Fabric apps was turned on (2026-10-27).
+**The VertiPaq app** uses the deployed semantic model directly (`engine: 'dax'` in `site/storage/data.js`, no DuckDB/SQL, Explore hidden) via a delegated Rayfin `fabric-semanticmodel` connector (`executeQuery`).
 
 A table or a column the page asks for and a deployed file lacks reads as "no data" where
 the page checks (`data.has`), so a new page can go out before its data; a new table goes
@@ -1044,8 +880,7 @@ in `landing` are what these tables are built from.
 ## Models (24)
 | Model | Schema | Materialization |
 |-------|--------|-----------------|
-| stg_csv_archive_log | landing | incremental append (Python) — only rows missing from the target; the durable log is `Files/csv_archive_log.parquet` |
-| processed_files | landing | incremental append — the files each landing fact has loaded (`model, csv_filename, processed_at`), appended by the facts' post-hooks; the pending check is the log minus this table. A `rebuild=<fact>` appends a reset row (`csv_filename` NULL); the first build seeds it from the facts' `file` columns |
+| processed_files | landing | incremental append — the files each landing fact has loaded (`model, csv_filename, processed_at`), appended by the facts' post-hooks; the pending check is `csv_archive_log.parquet` minus this table. A `rebuild=<fact>` appends a reset row (`csv_filename` NULL); the first build seeds it from the facts' `file` columns |
 | dim_calendar | mart | incremental append (the NOT-IN filter keeps existing dates out; runs 2 years ahead; a run sends nothing once it reaches that far) |
 | dim_duid | mart | incremental merge on DUID that inserts new units and updates a unit whose row differs (nothing deleted; skipped when nothing differs); NEM units from the registration list, then `duid_unregistered.csv`; registered capacity (RegCapMW etc.); `Renewable` — **the list of renewable fuels lives in this model** (an inline CTE next to `states`), nowhere else; `Classification` from the list (Scheduled / Semi-Scheduled / Non-Scheduled, stars stripped; NULL off the list): curtailment is measured on Semi-Scheduled, not on a fuel, because HPR1 (a battery) is registered with fuel "Wind"; `CO2eFactor` (t CO2-e/MWh) from MMSDM `GENUNITS` through `DUALLOC`, for registered and unregistered units alike, NULL for loads, AEMO's dummy units and the gensets "On Exclusion List" (Colongra, Jeeralang, Braemar 3 and 6), which `[Emissions t]` therefore leaves out; `Storage` (a battery, the fuel "Grid": the one place that rule lives), `Plant` (the station, or the unit when it has none: what the page groups units by) and `Owner` (the participant, rooftop's five units "Rooftop solar (AEMO estimate)"); one spelling per name, case-insensitively, for StationName, Participant and TechnologyType (VertiPaq stores text case-insensitively). A changed rule or file reaches the existing rows on the next run; a new column still goes out with a `rebuild=dim_duid` (see below) |
 | fct_scada, fct_price | landing | incremental insert-only merge (by file) |
@@ -1122,15 +957,14 @@ never been probed either.
   HHMM; daily price and demand are plain averages of the intervals.
 - Pre-hooks set DuckDB VARIABLEs with the file paths to process, read from the log table
 - **Nothing to write, nothing sent.** A model that knows at compile time it has nothing to
-  do (a landing fact with no new file, `dim_duid` with no new unit, `processed_files` on
+  do (a landing fact with no new file, `dim_duid` with no new/changed unit, `processed_files` on
   every incremental run, `fct_summary_daily`/`fct_curtailment` with no whole day in their
   range (`has_whole_days`), `fct_region_daily` with no whole day missing in its week,
   `dim_month` and the two hourly tables with no month missing (`pending_months`, from the
   manifests)) renders `{{ nothing_to_do() }}`, and the incremental
   materialization (`dbt/macros/nothing_to_do.sql`) returns before any statement: no pre-hook,
   BEGIN, temp table, MERGE, post-hook or COMMIT. The materialization is dbt-duckdb 1.11.0's,
-  copied with one block added (a wrapper cannot run the Python model: dbt checks the macro
-  stack), so it is re-copied when the dbt-duckdb pin moves.
+  copied with one block added, so re-copy it when the `dbt-duckdb` pin moves.
 - **Every file a model reads is a dbt source** (`dbt/models/sources.yml`, dbt-duckdb
   `external_location`), so the lineage graph shows it. `aemo.*` compiles to the fact model's
   `getvariable('…_paths')`, `duid_reference.*` to the file's path under `Files/csv/duid/`.
@@ -1144,38 +978,7 @@ never been probed either.
 - Dev/prod targets attach the OneLake Iceberg REST catalog via `database: iceberg_catalog`
 
 ## DuckDB version policy
-Every dbt and duckdb-wasm version is pinned exactly, and duckdb's 1.5 write venv;
-the Python duckdb that touches the catalog is `>=2.0.0`, the newest stable release (pip
-takes no pre-release on its own). Not pinned: the GitHub actions (by major tag), the runner
-image, and the packages those pins pull in.
-- **The Fabric notebook `run`, `process_data.yml`, `build.yml` and `import_data.yml`'s read venv
-  take `duckdb>=2.0.0`** (dbt via `dbt/requirements/duckdb.txt`, which pins `dbt-core`/`dbt-duckdb`
-  exactly — the insert-only merges lean on adapter internals, and
-  `dbt/macros/nothing_to_do.sql` is a copy of dbt-duckdb's incremental materialization). 2.0
-  is the floor (2026-10-21; until then the pin was the pre-release `2.0.0.dev2610161340`):
-  the row-replacing writes need it. Every job installs the same newest release, so a new
-  duckdb reaches the catalog on the next run, unannounced: a failure right after a duckdb
-  release is the first thing to check against it, and `probe_catalog.yml` is re-run then.
-  The `iceberg` extension's binary is keyed to the duckdb build, in a folder per version, so
-  the extension follows duckdb.
-- **The table maintenance takes the `iceberg` extension from `core_nightly`**
-  (`catalog/maintain.py`, `FORCE INSTALL iceberg FROM core_nightly`): duckdb-iceberg main
-  built for the installed duckdb, DuckDB's official extension channel. Its expiry deletes the
-  files it frees; the release's does not yet. dbt's runs keep the release's extension.
-- **`import_data.yml` and `front_end/parity` now use DuckDB 2.0.1 (`duckdb>=2.0.0` / `@duckdb/node-api@2.0.1-r.1`)** end to end, matching DuckDB-WASM 2.0.1 (`@duckdb/duckdb-wasm@1.33.1-dev129.0`) and Python `dbt-duckdb`.
-- **The GitHub page and the Iceberg Fabric app pin `@duckdb/duckdb-wasm@1.33.1-dev129.0`**
-  (DuckDB 2.0.1, `next` dist-tag on npm), a dev build
-  because nothing stable has shipped since 1.33.0. Don't take npm's `latest` tag: it points
-  at `1.33.1-dev57.0`, which the DuckDB blog says breaks OPFS. The dev build lets
-  `attachCached` (`front_end/clients/github_pages_duckdb/storage/history.js`) read the OPFS-cached files in place
-  (`registerFileHandle` + `BROWSER_FSACCESS`) instead of copying each one into the WASM heap.
-  Register the plain filename, not `opfs://`: an `opfs://` ATTACH also opens `<file>.wal`,
-  which is never registered, so the ATTACH fails. The handle is exclusive, so a second tab
-  falls back to in-memory.
-  It runs **single-threaded on purpose** (the `base` bundle). The `threads` build requires
-  cross-origin isolation (which breaks Fabric's sign-in popup), can't pass OPFS handles to
-  pthreads, and only gains ~1.4x on 4 threads. The page is therefore not cross-origin
-  isolated. The `coi-serviceworker.js` still deployed on the site is a self-unregistering
-  kill switch for browsers that installed an old one; it is not in this repo and stays
-  published because deploys only add files. Don't delete it from the deploy repo: a browser
-  that still has the old worker would keep it.
+Every dbt and duckdb-wasm version is pinned exactly; Python `duckdb` is `>=2.0.0` (latest stable release) end to end. Not pinned: GitHub Actions (by major tag), runner images, and transitive dependencies.
+- **DuckDB 2.0.1+ everywhere:** the Fabric notebook `run`, `process_data.yml`, `build.yml`, and `import_data.yml` all install `duckdb>=2.0.0` (dbt via `dbt/requirements/duckdb.txt`, pinning `dbt-core` and `dbt-duckdb` because adapter overrides and `nothing_to_do.sql` depend on internals). Row-replacing writes require DuckDB 2.0+. `front_end/parity` pins `@duckdb/node-api@2.0.1-r.1`.
+- **Table maintenance (`catalog/maintain.py` and `maintain`/`v2` targets):** installs `iceberg` from `core_nightly` (`FORCE INSTALL iceberg FROM core_nightly`) so `iceberg_expire_snapshots` deletes freed files. Normal dbt runs use the release `iceberg` extension.
+- **Browser DuckDB-WASM (`@duckdb/duckdb-wasm@1.33.1-dev129.0`, DuckDB 2.0.1, `next` dist-tag):** pinned in both GitHub Pages and the Iceberg Fabric app (do not use npm `latest`, which points at `1.33.1-dev57.0` with broken OPFS). Uses `registerFileHandle` + `BROWSER_FSACCESS` for in-place OPFS attach (plain filename, never `opfs://`). Runs **single-threaded (`base` bundle) on purpose**: `threads` requires cross-origin isolation (which breaks Fabric's SSO popup) and cannot pass OPFS handles to pthreads. Keep the self-unregistering `coi-serviceworker.js` kill switch in the Pages deploy repo.

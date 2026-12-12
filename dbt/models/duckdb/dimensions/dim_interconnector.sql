@@ -1,5 +1,5 @@
 -- The links between regions, for Power BI and the Flows page: each one's two regions and
--- AEMO's description, from MMSDM INTERCONNECTOR (stg_csv_archive_log keeps the newest
+-- AEMO's description, from MMSDM INTERCONNECTOR (ingestion/ingest.py keeps the newest
 -- month's copy). fct_interconnector's mw is positive from from_region to to_region. Only
 -- the links between regions of dim_region: AEMO's table also lists SNOWY1 and V-SN, from
 -- before the Snowy region was abolished in 2008. Insert-only merge, like dim_region: a link

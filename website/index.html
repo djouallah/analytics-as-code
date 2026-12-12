@@ -26,10 +26,8 @@
     <section>
       <h1>Spec-Driven Data Engineering on Microsoft Fabric</h1>
       <p class="lead">
-        For the 80–90% general analytical and BI lakehouse workload, data engineering as a separate, siloed trade is gone.
-        AI writes the transformation code anyway — the market expects a <strong>full-stack data engineer</strong> who owns
-        data modeling, the spec, volatile raw ingestion, Direct Lake Parquet layout, business-rule tests, one open semantic model,
-        and zero-secret CI/CD.
+        AI writes the transformation code — the engineer owns the spec, raw ingestion, Direct Lake Parquet layout,
+        business-rule tests, one open semantic model, and zero-secret CI/CD.
       </p>
       <div class="actions">
         <a class="button primary" href="tutorial.html">Read the 7-Step Tutorial</a>
@@ -46,37 +44,36 @@
     <h2 class="no-rule">Core Principles</h2>
     <div class="grid">
       <div class="card">
-        <h3>1. You own the spec &amp; tests</h3>
-        <p>Write <code>spec.md</code> (inputs, star-schema grain, business rules, chosen tools) and business-rule tests <em>before</em> SQL. Never let the agent that wrote the code approve its own tests — run an adversarial review.</p>
+        <h3>1. Spec &amp; tests first</h3>
+        <p>Define inputs, star-schema grain, and business rules in <code>spec.md</code> and write tests <em>before</em> SQL. Use a separate adversarial review so the agent that wrote the SQL never approves its own tests.</p>
       </div>
       <div class="card">
-        <h3>2. Ingestion is the irreversible step</h3>
-        <p>Transformations are reproducible and cheap to rebuild; raw data missed from a volatile upstream source is gone forever. Keep ingestion as a separate plain-Python step (even for DataFrame teams), and isolate it in its own Lakehouse or workspace in production.</p>
+        <h3>2. Decouple raw ingestion</h3>
+        <p>Transformations are cheap to rebuild; missed volatile source data is gone forever. Keep ingestion as a standalone plain-Python step (even for DataFrame teams), isolated in its own Lakehouse in production.</p>
       </div>
       <div class="card">
         <h3>3. SQL for small blast radius</h3>
-        <p>SQL cannot spawn threads or mutate filesystems, and unlike open-ended Python / DataFrame APIs, its closed vocabulary stays readable when a test fails. Open Iceberg/Delta tables + dbt tests stay portable; AI makes dialect SQL cheap.</p>
+        <p>SQL has no sockets or filesystem side effects and stays readable when a test fails. Open Iceberg/Delta tables and dbt tests remain portable across engines.</p>
       </div>
       <div class="card">
-        <h3>4. Local TDD across all 3 layers</h3>
-        <p>Run Python ingestion unit tests, <code>dbt build --target ci</code> (DuckDB 2.0.1), and headless DAX measure tests via <code>dax-sql</code> directly on <code>ci.duckdb</code> — zero Power BI Desktop, zero Fabric CU in your inner loop.</p>
+        <h3>4. Fast local test loop</h3>
+        <p>Run Python ingestion unit tests, <code>dbt build --target ci</code> (DuckDB 2.0.1), and headless DAX measure checks via <code>dax-sql</code> directly on <code>ci.duckdb</code> — zero Power BI Desktop, zero Fabric CU.</p>
       </div>
       <div class="card">
-        <h3>5. Parquet layout drives Direct Lake CU</h3>
-        <p>Direct Lake transcodes 1 Parquet row group into 1 VertiPaq segment. Target 2–6M rows per row group, globally sort by filter columns, keep dictionary <code>encoding_stats</code>, and use <code>readHeavyForPBI</code> on Fabric Spark.</p>
+        <h3>5. Direct Lake Parquet layout</h3>
+        <p>Direct Lake maps 1 Parquet row group to 1 VertiPaq segment. Target 2–6M rows per row group, global sort, dictionary encoding, and <code>readHeavyForPBI</code> on Fabric Spark.</p>
       </div>
       <div class="card">
-        <h3>6. Pick the engine for your capacity</h3>
-        <p>DuckDB, LakeSail, or Polars in a 2-vCore Python notebook for lean spend (AU$14.74 over 2.5 weeks), or Fabric's built-in Spark runtime (Livy, zero JVM install) and official <code>dbt-fabric</code> Warehouse when scaling up.</p>
+        <h3>6. Right-sized compute</h3>
+        <p>Run DuckDB, LakeSail, or Polars in a 2-vCore Python notebook for lean spend, or swap in Fabric's built-in Spark runtime (Livy) and Fabric Warehouse when scaling up.</p>
       </div>
     </div>
 
-    <h2>Point Your VS Code Agent Straight at the Skill</h2>
+    <h2>Point Your VS Code Agent at the Skill</h2>
     <p>
-      You do not need to memorize the plumbing. Open VS Code, point <strong>GitHub Copilot</strong> (or Claude / Codex)
-      at this repository's skill, and tell it what data you have — by the time you ship your first project with it, you will
-      be hands-on familiar with OIDC, <code>fabric-cli</code> (<code>fab</code>), dbt, Iceberg/Delta, Direct Lake Parquet
-      layout, Apache Ossie, and <code>dax-sql</code>.
+      Point <strong>GitHub Copilot</strong> (or Claude / Codex) at this repository's skill and describe your source data —
+      it walks through <code>spec.md</code>, test-first SQL + dbt, Direct Lake checks, Apache Ossie + <code>dax-sql</code>,
+      and OIDC CI/CD step by step.
     </p>
     <pre><code id="skill-prompt">Follow the workflow in https://github.com/djouallah/analytics-as-code/blob/main/.github/skills/spec-driven-fabric-de/SKILL.md
 Start at Step 0 (Human Spec Gate): ask me about my source data, target grain, business rules, and chosen engine before writing code.</code></pre>
@@ -87,20 +84,17 @@ Start at Step 0 (Human Spec Gate): ask me about my source data, target grain, bu
 
     <div class="callout warn">
       <p>
-        <strong>Biggest missing piece in Microsoft Fabric today:</strong> OIDC federation between a
-        <strong>Fabric Workspace Identity</strong> and GitHub. Today, zero-secret GitHub Actions CI/CD still forces every team
-        to request a separate Entra App Registration from central IT. Letting a Workspace Identity trust a GitHub repo directly
-        via OIDC would make secure CI/CD genuinely self-service inside Fabric.
-        See all live-verified gaps in <a href="bugs.html">Platform Gaps</a>.
+        <strong>Biggest missing piece in Fabric today:</strong> OIDC federation between a
+        <strong>Fabric Workspace Identity</strong> and GitHub — teams still need central-IT Entra App Registrations for zero-secret CI/CD.
+        See all live-verified limitations in <a href="bugs.html">Platform Gaps</a>.
       </p>
     </div>
 
     <div class="callout">
       <p>
-        <strong>An honest open question:</strong> Deep intuition usually comes from hard learning — hitting real data bugs and
-        debugging them by hand. Staring at dirty source data yourself, keeping transformations in readable SQL, deliberately
-        breaking rules to watch tests catch them, reading query plans/CU bills, and adversarial agent review all help —
-        but how the next generation builds senior intuition when AI writes the code first remains an open problem.
+        <strong>Open question:</strong> Senior data intuition usually comes from debugging messy production data by hand.
+        Inspecting raw data, keeping transformations in readable SQL, breaking rules to watch tests catch them, and reviewing query plans all help —
+        how the next generation builds that intuition when AI writes the code first remains open.
       </p>
     </div>
   </main>

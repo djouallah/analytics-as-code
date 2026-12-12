@@ -5,7 +5,7 @@
 
      Lifecycle of a Sail landing fact model:
        1. Compile-time check: `sail_has_pending_files(source_type)` counts pending files in
-          `stg_csv_archive_log` minus `processed_files`. If 0 and target exists, model renders
+          `csv_archive_log.parquet` (`archive_log()`) minus `processed_files`. If 0 and target exists, model renders
           `nothing_to_do()` and the materialization skips everything.
        2. pre_hook `sail_stage_table(record, source_type, cols, filter_sql)`:
             - resolves up to `process_limit` pending (archive_path, csv_filename) pairs, newest

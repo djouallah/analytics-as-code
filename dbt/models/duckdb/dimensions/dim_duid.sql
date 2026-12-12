@@ -1,4 +1,4 @@
-{#- The NEM units come from two files, both written by stg_csv_archive_log:
+{#- The NEM units come from two files, both written by ingestion/ingest.py:
     registration.csv, the generator sheet of AEMO's current NEM Registration and Exemption
     List, and duid_unregistered.csv, the units in the data that the list doesn't have. Their
     CO2-e factors come from genunits.csv and dualloc.csv, AEMO's MMSDM tables.

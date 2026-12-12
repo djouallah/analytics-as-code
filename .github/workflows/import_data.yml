@@ -39,7 +39,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 90
     env:
-      # OneLake Iceberg REST catalog — only the .venv-read (export) steps touch it.
+      # OneLake Iceberg REST catalog — only the `export` steps touch it.
       # Workspace/lakehouse ids come from repo VARIABLES; ONELAKE_TOKEN is minted per run.
       ONELAKE_ENDPOINT: https://onelake.table.fabric.microsoft.com/iceberg
       WAREHOUSE_PATH: ${{ vars.WS_ID }}/${{ vars.LH_ID }}
@@ -60,8 +60,6 @@ jobs:
             dbt/requirements/duckdb.txt
             .github/workflows/import_data.yml
       - name: Cache DuckDB extensions
-        # Two duckdb versions (read/write venvs) keep their extensions in separate
-        # version-named subdirectories, so one cache entry serves both.
         uses: actions/cache@v4
         with:
           path: ~/.duckdb/extensions
@@ -90,23 +88,9 @@ jobs:
           fi
 
       - name: Install dependencies
-        run: |
-          # TWO duckdbs, because this job does two different jobs:
-          #
-          #   read  -> reads the Iceberg catalog and writes parquet (export)
-          #   write -> reads that parquet and writes .duckdb (build)
-          #
-          # The .duckdb files are read client-side by the DuckDB-WASM reader already
-          # deployed to the NemTracker dashboard, so their on-disk format must stay
-          # on the 1.5 line. But 1.5.1 SEGFAULTED reading tables that compaction rewrote
-          # with the 1.6/2.0 dev build. Reading the catalog with the same duckdb that
-          # wrote it (requirements.txt's pin) fixes that.
-          #
-          # Parquet is the handoff between them, so the dashboard format is untouched.
-          python -m venv .venv-read
-          .venv-read/bin/pip install -q "duckdb>=2.0.0"
-          python -m venv .venv-write
-          .venv-write/bin/pip install -q "duckdb>=2.0.0"
+        # Both export (Iceberg -> Parquet) and build (Parquet -> .duckdb) run on DuckDB 2.0+,
+        # matching DuckDB-WASM 2.0.1 in the dashboard.
+        run: pip install -q "duckdb>=2.0.0"
 
       # The files are a copy of the mart tables, with no rule of their own
       # (front_end/clients/github_pages_duckdb/scripts/cache_catalog.py). Which file a table goes into is all that is decided here.
@@ -115,8 +99,8 @@ jobs:
       - name: Copy the newest days (and the dimensions, daily)
         run: |
           for group in today ${{ steps.mode.outputs.is_daily == 'true' && 'dim' || '' }}; do
-            .venv-read/bin/python front_end/clients/github_pages_duckdb/scripts/cache_catalog.py export $group
-            .venv-write/bin/python front_end/clients/github_pages_duckdb/scripts/cache_catalog.py build $group
+            python front_end/clients/github_pages_duckdb/scripts/cache_catalog.py export $group
+            python front_end/clients/github_pages_duckdb/scripts/cache_catalog.py build $group
           done
 
       - name: Stage data for deploy
@@ -139,8 +123,8 @@ jobs:
         if: steps.mode.outputs.is_daily == 'true'
         run: |
           for group in agg history; do
-            .venv-read/bin/python front_end/clients/github_pages_duckdb/scripts/cache_catalog.py export $group
-            .venv-write/bin/python front_end/clients/github_pages_duckdb/scripts/cache_catalog.py build $group
+            python front_end/clients/github_pages_duckdb/scripts/cache_catalog.py export $group
+            python front_end/clients/github_pages_duckdb/scripts/cache_catalog.py build $group
           done
           ls -l mart_data
 

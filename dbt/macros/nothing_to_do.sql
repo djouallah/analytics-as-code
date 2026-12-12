@@ -8,13 +8,11 @@
      MERGE of an empty batch alone took 3.3 s on fct_scada.
 
      The materialization is dbt-duckdb 1.11.0's (dbt/include/duckdb/macros/materializations/
-     incremental.sql, the version requirements.txt pins), copied whole with one block added
-     at the top, marked below. It is a copy, not a wrapper that calls the adapter's: dbt runs
-     a Python model (stg_csv_archive_log) only from a materialization called directly
-     (submit_python_job checks the macro stack). When the dbt-duckdb pin moves, copy the new
-     version and add the block again. The skip only applies when the table exists and it is
-     not a full refresh: the first build always runs. dbt wants a `main` result from every
-     model, so the skip records one without a query (store_raw_result). --#}
+     incremental.sql, the version dbt/requirements/duckdb.txt pins), copied whole with one block
+     added at the top, marked below. When the dbt-duckdb pin moves, copy the new version and add
+     the block again. The skip only applies when the table exists and it is not a full refresh:
+     the first build always runs. dbt wants a `main` result from every model, so the skip records
+     one without a query (store_raw_result). --#}
 
 {% macro nothing_to_do_marker() -%}
   {{ return('/* nothing to do: no statement is sent */') }}
