@@ -156,3 +156,30 @@ iceberg_as_code:
           adls.account-host: onelake.blob.fabric.microsoft.com
           token: "{{ env_var('ONELAKE_TOKEN') }}"
           adls.token: "{{ env_var('ONELAKE_TOKEN') }}"
+
+    # dbt v2 (Rust Fusion engine, v2.0.19+/v2.0.20, built-in DuckDB 2.0.1 ADBC driver) for
+    # standalone `dbt test` and pure-SQL table maintenance (`dbt run-operation maintain_tables`)
+    # with zero Python packages. Loads the iceberg extension from core_nightly; on-run-start
+    # attaches `iceberg_catalog` against the exact same OneLake Iceberg REST catalog.
+    v2:
+      type: duckdb
+      path: ':memory:'
+      threads: 1
+      schema: "{{ env_var('DBT_SCHEMA', 'mart') }}"
+      extensions:
+        - parquet
+        - httpfs
+        - json
+        - azure
+        - name: iceberg
+          repo: core_nightly
+      secrets:
+        - type: azure
+          name: onelake_storage
+          provider: access_token
+          access_token: "{{ env_var('ONELAKE_TOKEN') }}"
+      settings:
+        TimeZone: UTC
+        memory_limit: 10GB
+        temp_directory: /tmp/duckdb_spill
+        azure_transport_option_type: "{{ env_var('AZURE_TRANSPORT_OPTION_TYPE', 'default') }}"

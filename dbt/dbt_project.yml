@@ -19,8 +19,12 @@ on-run-start:
   # would default to local /tmp. Hooks return empty string when inactive (dbt-polars rejects
   # any non-empty SQL hook, even SELECT 1).
   - "{% if execute and target.name != 'ci' and flags.WHICH in ('run', 'build', 'retry') and not env_var('FILES_PATH', '') %}{{ exceptions.raise_compiler_error('FILES_PATH is not set: the ' ~ target.name ~ ' target writes the shared catalog and needs the OneLake Files path of its CSV archive (see AGENTS.md, Auth)') }}{% endif %}"
-  - "{% if target.type == 'duckdb' and target.name != 'ci' %}SET GLOBAL azure_transport_option_type = '{{ env_var('AZURE_TRANSPORT_OPTION_TYPE', 'default') }}'{% endif %}"
-  - "{% if target.type == 'duckdb' and target.name != 'ci' %}SET GLOBAL temp_directory = '/tmp/duckdb_spill'{% endif %}"
+  - "{% if target.type == 'duckdb' and target.name not in ('ci', 'v2') %}SET GLOBAL azure_transport_option_type = '{{ env_var('AZURE_TRANSPORT_OPTION_TYPE', 'default') }}'{% endif %}"
+  - "{% if target.type == 'duckdb' and target.name not in ('ci', 'v2') %}SET GLOBAL temp_directory = '/tmp/duckdb_spill'{% endif %}"
+  # dbt v2 (Rust Fusion, DuckDB 2.0.1 + iceberg core_nightly): attaches OneLake Iceberg REST
+  # catalog in on-run-start because dbt v2 validates `database == 'memory'` for `:memory:` and
+  # keeps REST attach options outside profiles.yml's `attach:` block.
+  - "{% if execute and target.name == 'v2' %}ATTACH IF NOT EXISTS '{{ env_var('WAREHOUSE_PATH') }}' AS iceberg_catalog (TYPE iceberg, ENDPOINT '{{ env_var('ONELAKE_ENDPOINT') }}', TOKEN '{{ env_var('ONELAKE_TOKEN') }}', ACCESS_DELEGATION_MODE 'none', STAGE_CREATE_TABLES 0, SKIP_CREATE_TABLE_METADATA_UPDATES 1, DEFAULT_SCHEMA 'dbo'){% endif %}"
   # Sail & Velox read the durable archive log parquet as a GLOBAL temporary view so landing
   # facts and tests can read csv_archive_log.parquet directly without an Iceberg table.
   - "{% if execute and target.type == 'spark' and flags.WHICH in ('run', 'build', 'retry', 'test') %}CREATE OR REPLACE GLOBAL TEMPORARY VIEW csv_archive_log USING parquet OPTIONS (path '{{ get_root_path() }}/csv_archive_log.parquet'){% endif %}"
@@ -39,6 +43,7 @@ models:
     # and test whichever tree is enabled without being gated off.
     duckdb:
       +enabled: "{{ target.type == 'duckdb' }}"
+      +database: "{{ 'iceberg_catalog' if target.name == 'v2' else target.database }}"
       dimensions:
         +materialized: table
         +schema: mart

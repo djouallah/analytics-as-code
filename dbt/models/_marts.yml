@@ -19,7 +19,8 @@ models:
         tests:
           - not_null
           - accepted_values:
-              values: ['QLD1', 'NSW1', 'VIC1', 'SA1', 'TAS1', 'WA1']
+              arguments:
+                values: ['QLD1', 'NSW1', 'VIC1', 'SA1', 'TAS1', 'WA1']
       - name: SETTLEMENTDATE
         description: End of the 5-minute dispatch interval - AEST wall clock stored as timestamptz labelled UTC, so read it in a UTC session
         tests:
@@ -83,7 +84,8 @@ models:
         tests:
           - not_null
           - accepted_values:
-              values: ['QLD1', 'NSW1', 'VIC1', 'SA1', 'TAS1', 'WA1']
+              arguments:
+                values: ['QLD1', 'NSW1', 'VIC1', 'SA1', 'TAS1', 'WA1']
       - name: SETTLEMENTDATE
         description: 5-minute dispatch interval timestamp (timestamptz)
         tests:
@@ -373,7 +375,8 @@ models:
         tests:
           - not_null
           - accepted_values:
-              values: ['Wind', 'Solar']
+              arguments:
+                values: ['Wind', 'Solar']
       - name: curtailed_mwh
         description: Energy available but not dispatched (MWh)
       - name: available_mwh
