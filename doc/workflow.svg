@@ -147,31 +147,39 @@
   <text x="1301" y="302" class="s">Direct Lake Parquet layout (2–6M RG · global sort · dict stats · V-Order)</text>
   <text x="1301" y="324" class="dim">Validated by live dbt test + scheduled compaction &amp; snapshot expiry</text>
 
-  <!-- Arrow OneLake -> Ossie -->
-  <line x1="1301" y1="340" x2="1301" y2="374" stroke="#69db7c" stroke-width="2.2" marker-end="url(#arr-green)"/>
-  <text x="1386" y="363" class="arrow-sub" style="fill:#8ce99a">all tests green ✓</text>
+  <!-- Arrow OneLake -> Semantic Model -->
+  <line x1="1444" y1="340" x2="1444" y2="374" stroke="#69db7c" stroke-width="2.2" marker-end="url(#arr-green)"/>
+  <text x="1508" y="363" class="arrow-sub" style="fill:#8ce99a">tests green ✓</text>
 
-  <!-- Apache Ossie Semantic View -->
-  <rect x="1044" y="380" width="514" height="72" rx="10" fill="#251d2e" stroke="#da77f2" stroke-width="2"/>
-  <text x="1301" y="411" class="t">Apache Ossie (ossie.yaml)</text>
-  <text x="1301" y="436" class="s">Direct Lake on OneLake (TMSL / Semantic Views API)</text>
+  <!-- Apache Ossie -> publish -> Semantic Model -->
+  <rect x="1044" y="380" width="224" height="72" rx="10" fill="#251d2e" stroke="#da77f2" stroke-width="2"/>
+  <text x="1156" y="411" class="t">Apache Ossie</text>
+  <text x="1156" y="435" class="s">ossie.yaml (DAX)</text>
 
-  <!-- Arrow Ossie -> Consumers -->
-  <line x1="1145" y1="452" x2="1145" y2="480" stroke="#b8bec6" stroke-width="1.8" marker-end="url(#arr)"/>
-  <line x1="1301" y1="452" x2="1301" y2="480" stroke="#b8bec6" stroke-width="1.8" marker-end="url(#arr)"/>
-  <line x1="1457" y1="452" x2="1457" y2="480" stroke="#b8bec6" stroke-width="1.8" marker-end="url(#arr)"/>
+  <line x1="1268" y1="416" x2="1322" y2="416" stroke="#b8bec6" stroke-width="2" marker-end="url(#arr)"/>
+  <text x="1295" y="405" class="arrow-sub">publish</text>
+
+  <rect x="1328" y="380" width="230" height="72" rx="10" fill="#2d1c29" stroke="#f783ac" stroke-width="2"/>
+  <text x="1443" y="411" class="t">Semantic Model</text>
+  <text x="1443" y="435" class="s">Power BI Direct Lake</text>
+
+  <!-- Arrow Semantic Model -> Consumers -->
+  <path d="M1443 452 L1443 468 M1125 468 L1477 468" fill="none" stroke="#b8bec6" stroke-width="1.8"/>
+  <line x1="1125" y1="468" x2="1125" y2="480" stroke="#b8bec6" stroke-width="1.8" marker-end="url(#arr)"/>
+  <line x1="1301" y1="468" x2="1301" y2="480" stroke="#b8bec6" stroke-width="1.8" marker-end="url(#arr)"/>
+  <line x1="1477" y1="468" x2="1477" y2="480" stroke="#b8bec6" stroke-width="1.8" marker-end="url(#arr)"/>
 
   <!-- Consumers Row -->
   <rect x="1044" y="486" width="162" height="58" rx="8" fill="#1f2924" stroke="#69db7c" stroke-width="1.8"/>
   <text x="1125" y="512" class="s" style="fill:#f1f3f5;font-weight:700">Power BI</text>
-  <text x="1125" y="532" class="dim">Direct Lake</text>
+  <text x="1125" y="532" class="dim">Reports</text>
 
   <rect x="1220" y="486" width="162" height="58" rx="8" fill="#1f2924" stroke="#69db7c" stroke-width="1.8"/>
   <text x="1301" y="512" class="s" style="fill:#f1f3f5;font-weight:700">Fabric Apps</text>
-  <text x="1301" y="532" class="dim">Iceberg / VertiPaq</text>
+  <text x="1301" y="532" class="dim">VertiPaq / Iceberg</text>
 
   <rect x="1396" y="486" width="162" height="58" rx="8" fill="#1f2924" stroke="#69db7c" stroke-width="1.8"/>
-  <text x="1477" y="512" class="s" style="fill:#f1f3f5;font-weight:700">AI Agents</text>
+  <text x="1477" y="512" class="s" style="fill:#f1f3f5;font-weight:700">Data Agents</text>
   <text x="1477" y="532" class="dim">Governed metrics</text>
 
   <!-- Zone 3 Footer -->
