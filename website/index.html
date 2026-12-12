@@ -13,8 +13,8 @@
       <a class="brand" href="./">Analytics as Code</a>
       <nav class="site-nav" aria-label="Main">
         <a class="active" href="./">Overview</a>
-        <a href="tutorial.html">Tutorial</a>
         <a href="architecture.html">Architecture</a>
+        <a href="tutorial.html">Tutorial</a>
         <a href="bugs.html">Platform Gaps</a>
         <a href="https://nemtracker.github.io/" target="_blank" rel="noopener">Live Dashboard ↗</a>
         <a href="https://github.com/djouallah/analytics-as-code" target="_blank" rel="noopener">GitHub ↗</a>
@@ -26,54 +26,44 @@
     <section>
       <h1>Spec-Driven Data Engineering on Microsoft Fabric</h1>
       <p class="lead">
-        AI writes the transformation code — the engineer owns the spec, raw ingestion, Direct Lake Parquet layout,
-        business-rule tests, one open semantic model, and zero-secret CI/CD.
+        Compute engines and AI coding agents are disposable. Only <strong>open formats</strong>,
+        <strong>automated business-rule tests</strong>, and <strong>one semantic model</strong> are permanent —
+        proven end to end on ~1B real Australian electricity market (AEMO) rows.
       </p>
       <div class="actions">
-        <a class="button primary" href="tutorial.html">Read the 7-Step Tutorial</a>
-        <a class="button" href="https://github.com/djouallah/analytics-as-code/blob/main/.github/skills/spec-driven-fabric-de/SKILL.md" target="_blank" rel="noopener">Use the VS Code / Copilot Skill ↗</a>
-        <a class="button" href="https://nemtracker.github.io/" target="_blank" rel="noopener">Open Live NEM Dashboard ↗</a>
+        <a class="button primary" href="architecture.html">1. See the Architecture →</a>
+        <a class="button" href="tutorial.html">2. Follow the 7-Step Tutorial</a>
+        <a class="button" href="https://nemtracker.github.io/" target="_blank" rel="noopener">Open Live Dashboard ↗</a>
       </div>
     </section>
 
-    <figure class="diagram">
-      <img src="workflow.svg" alt="Workflow: Local laptop VS Code dev with Git, AI agent, and local engine (DuckDB, Polars, LakeSail) -> Solo dev deploys directly from laptop via az login + fab deploy, or teams route through PR gates and OIDC to Microsoft Fabric">
-      <figcaption>Develop locally in VS Code with Git (no Fabric compute CU; OneLake dev runs only pay OneLake storage transaction CUs) — solo developers can publish straight from a laptop without GitHub; teams add PR gates and zero-secret OIDC.</figcaption>
-    </figure>
-
-    <h2 class="no-rule">Core Principles</h2>
+    <h2 class="no-rule">The Thesis in Three Parts</h2>
     <div class="grid">
       <div class="card">
-        <h3>1. Spec &amp; tests first</h3>
-        <p>Define inputs, star-schema grain, and business rules in <code>spec.md</code> and write tests <em>before</em> SQL. Use a separate adversarial review so the agent that wrote the SQL never approves its own tests.</p>
+        <h3>1. Humans own the permanent contract</h3>
+        <p>Write <code>spec.md</code> (inputs, star-schema grain, business rules), keep volatile raw ingestion separate and untouched, write 146 business-rule tests <em>before</em> SQL (with adversarial review), enforce Direct Lake Parquet layout, and define metrics once in Apache Ossie.</p>
       </div>
       <div class="card">
-        <h3>2. Decouple raw ingestion</h3>
-        <p>Transformations are cheap to rebuild; missed volatile source data is gone forever. Keep ingestion as a standalone plain-Python step (even for DataFrame teams), isolated in its own Lakehouse in production.</p>
+        <h3>2. Swap engines &amp; AI agents freely</h3>
+        <p>Every stage hands off an open format (Parquet log → Iceberg/Delta → Ossie YAML). Test ingestion, SQL/dbt (DuckDB, Polars, LakeSail, etc.), and DAX measures locally in seconds with no Fabric compute CU — then run lean on 2 vCores or scale to Fabric Spark / Warehouse.</p>
       </div>
       <div class="card">
-        <h3>3. SQL for small blast radius</h3>
-        <p>SQL has no sockets or filesystem side effects and stays readable when a test fails. Open Iceberg/Delta tables and dbt tests remain portable across engines.</p>
-      </div>
-      <div class="card">
-        <h3>4. Fast local test loop</h3>
-        <p>Run Python ingestion unit tests, local dbt builds on an embedded/local engine (DuckDB, Polars, LakeSail, etc. — e.g. <code>dbt build --target ci</code>), and headless DAX measure checks via <code>dax-sql</code> — no Power BI Desktop or Fabric compute CU (against OneLake dev, you only pay OneLake storage transaction CUs).</p>
-      </div>
-      <div class="card">
-        <h3>5. Direct Lake Parquet layout</h3>
-        <p>Direct Lake maps 1 Parquet row group to 1 VertiPaq segment. Target 2–6M rows per row group, global sort, dictionary encoding, and <code>readHeavyForPBI</code> on Fabric Spark.</p>
-      </div>
-      <div class="card">
-        <h3>6. Right-sized compute</h3>
-        <p>Run DuckDB, LakeSail, or Polars in a 2-vCore Python notebook for lean spend, or swap in Fabric's built-in Spark runtime (Livy) and Fabric Warehouse when scaling up.</p>
+        <h3>3. Ship solo or as a team</h3>
+        <p>A solo developer only needs local Git + <code>az login</code> + <code>fab deploy</code> straight from a laptop (no GitHub required). Teams add PR gates and zero-secret OIDC deploys — and both gate Power BI refresh on green <code>dbt test</code>.</p>
       </div>
     </div>
+
+    <h2>How You Build &amp; Ship It</h2>
+    <figure class="diagram">
+      <img src="workflow.svg" alt="Workflow: Local laptop VS Code dev with Git, AI agent, and local engine (DuckDB, Polars, LakeSail) -> Solo dev deploys directly from laptop via az login + fab deploy, or teams route through PR gates and OIDC to Microsoft Fabric">
+      <figcaption>Develop locally in VS Code with Git (no Fabric compute CU; OneLake dev runs only pay OneLake storage transaction CUs). Solo developers can publish straight from a laptop without GitHub; teams add PR gates and zero-secret OIDC.</figcaption>
+    </figure>
 
     <h2>Point Your VS Code Agent at the Skill</h2>
     <p>
       Point <strong>GitHub Copilot</strong> (or Claude / Codex) at this repository's skill and describe your source data —
-      it walks through <code>spec.md</code>, test-first SQL + dbt, Direct Lake checks, Apache Ossie + <code>dax-sql</code>,
-      and OIDC CI/CD step by step.
+      it enforces the Human Spec Gate first, then walks through ingestion, test-first SQL + dbt, Direct Lake checks,
+      Apache Ossie + <code>dax-sql</code>, and deployment.
     </p>
     <pre><code id="skill-prompt">Follow the workflow in https://github.com/djouallah/analytics-as-code/blob/main/.github/skills/spec-driven-fabric-de/SKILL.md
 Start at Step 0 (Human Spec Gate): ask me about my source data, target grain, business rules, and chosen engine before writing code.</code></pre>
@@ -82,21 +72,19 @@ Start at Step 0 (Human Spec Gate): ask me about my source data, target grain, bu
       <a class="button" href="https://github.com/djouallah/analytics-as-code/blob/main/.github/skills/spec-driven-fabric-de/SKILL.md" target="_blank" rel="noopener">View SKILL.md on GitHub ↗</a>
     </div>
 
-    <div class="callout warn">
+    <div class="callout">
       <p>
-        <strong>Biggest missing piece in Fabric today:</strong> OIDC federation between a
-        <strong>Fabric Workspace Identity</strong> and GitHub — teams still need central-IT Entra App Registrations for zero-secret CI/CD.
-        See all live-verified limitations in <a href="bugs.html">Platform Gaps</a>.
+        <strong>An honest note:</strong> Real Fabric, CLI, and open-format limitations are tracked without gloss in
+        <a href="bugs.html">Platform Gaps</a> (starting with missing Workspace Identity ↔ GitHub OIDC). And one open question remains:
+        how the next generation builds senior data intuition when AI writes the SQL first — inspecting raw dirty data, reading query plans,
+        and breaking rules to watch tests catch them all help, but it is still an unsolved problem.
       </p>
     </div>
 
-    <div class="callout">
-      <p>
-        <strong>Open question:</strong> Senior data intuition usually comes from debugging messy production data by hand.
-        Inspecting raw data, keeping transformations in readable SQL, breaking rules to watch tests catch them, and reviewing query plans all help —
-        how the next generation builds that intuition when AI writes the code first remains open.
-      </p>
-    </div>
+    <nav class="page-flow" aria-label="Reading path">
+      <span>Start of guide</span>
+      <a class="button primary" href="architecture.html">Next: Architecture &amp; Open Boundaries →</a>
+    </nav>
   </main>
 
   <footer class="site-footer">

@@ -198,6 +198,38 @@ th { background: var(--surface); font-weight: 600; }
   margin-bottom: 4px;
 }
 
+.step-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 28px;
+  padding: 12px 14px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  font-size: 0.88rem;
+}
+.step-nav a {
+  padding: 4px 10px;
+  border-radius: 6px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  color: var(--text);
+  font-weight: 500;
+}
+.step-nav a:hover { border-color: var(--accent); text-decoration: none; }
+
+.page-flow {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-top: 44px;
+  padding-top: 20px;
+  border-top: 1px solid var(--line);
+}
+
 .site-footer {
   border-top: 1px solid var(--line);
   padding: 24px 0 40px;

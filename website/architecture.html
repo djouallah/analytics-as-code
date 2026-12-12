@@ -13,8 +13,8 @@
       <a class="brand" href="./">Analytics as Code</a>
       <nav class="site-nav" aria-label="Main">
         <a href="./">Overview</a>
-        <a href="tutorial.html">Tutorial</a>
         <a class="active" href="architecture.html">Architecture</a>
+        <a href="tutorial.html">Tutorial</a>
         <a href="bugs.html">Platform Gaps</a>
         <a href="https://nemtracker.github.io/" target="_blank" rel="noopener">Live Dashboard ↗</a>
         <a href="https://github.com/djouallah/analytics-as-code" target="_blank" rel="noopener">GitHub ↗</a>
@@ -25,14 +25,86 @@
   <main class="wrap wide">
     <h1>Architecture</h1>
     <p class="lead">
-      Every stage hands off an open format (Parquet archive log → Iceberg/Delta tables → Apache Ossie YAML),
-      so compute engines, semantic model consumers, and AI coding agents stay completely interchangeable.
+      Every stage hands off an open format, so compute engines, semantic model consumers, and AI coding agents
+      remain interchangeable while the tests and data model stay permanent.
     </p>
 
     <figure class="diagram">
       <img src="architecture.svg" alt="Analytics as Code end-to-end data architecture">
       <figcaption>End-to-end open-format pipeline: Python ingestion → dbt → Iceberg → dbt tests → Apache Ossie → Semantic Model → Power BI, Fabric Apps &amp; Data Agents.</figcaption>
     </figure>
+
+    <h2>Five Open-Format Boundaries</h2>
+    <table>
+      <thead>
+        <tr><th>Stage</th><th>Open Handoff</th><th>What You Can Swap</th><th>What Stays Permanent</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>1. Ingest</strong></td>
+          <td>Raw <code>.csv.gz</code> + <code>csv_archive_log.parquet</code></td>
+          <td>Object store (OneLake, S3, GCS, local via <code>obstore</code>)</td>
+          <td>Untouched volatile source archive (the one irreversible step)</td>
+        </tr>
+        <tr>
+          <td><strong>2. Transform</strong></td>
+          <td>OneLake Iceberg (or Delta) tables</td>
+          <td>DuckDB, LakeSail, Polars, Velox, Fabric Spark (Livy), Warehouse</td>
+          <td>Target <code>landing</code> &amp; <code>mart</code> star-schema grain + Direct Lake Parquet layout</td>
+        </tr>
+        <tr>
+          <td><strong>3. Verify</strong></td>
+          <td><code>dbt test</code> SQL assertions</td>
+          <td>dbt v1 Python or dbt v2 Rust Fusion; any AI writing SQL</td>
+          <td>146 data integrity, completeness &amp; business-rule assertions</td>
+        </tr>
+        <tr>
+          <td><strong>4. Model</strong></td>
+          <td><code>semantic_model/ossie.yaml</code></td>
+          <td>Publish via TMSL (<code>fabric-cicd</code>) or Semantic Views API</td>
+          <td>Single source of truth for relationships &amp; 63 DAX measures</td>
+        </tr>
+        <tr>
+          <td><strong>5. Consume</strong></td>
+          <td>Published Power BI Semantic Model (or <code>dax-sql</code>)</td>
+          <td>Power BI reports, Fabric Apps, Data Agents, DuckDB-WASM web UI</td>
+          <td>Zero-arithmetic clients (every figure is a governed measure)</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <h2>Consumers of the Semantic Model</h2>
+    <table>
+      <thead>
+        <tr><th>Client</th><th>Folder</th><th>How It Queries the Model</th><th>Audience</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>Power BI Reports &amp; Data Agents</strong></td>
+          <td>Published from <code>semantic_model/ossie.yaml</code></td>
+          <td>Direct Lake against the published <code>nem</code> Power BI Semantic Model</td>
+          <td>Internal (Fabric)</td>
+        </tr>
+        <tr>
+          <td><strong>Fabric App — Power BI</strong></td>
+          <td><code>front_end/clients/fabric_apps/powerbi_vertipaq/</code></td>
+          <td>Custom web app sending DAX to the published <code>nem</code> Semantic Model via Rayfin connector</td>
+          <td>Internal (Fabric SSO)</td>
+        </tr>
+        <tr>
+          <td><strong>GitHub Pages Dashboard</strong></td>
+          <td><code>front_end/clients/github_pages_duckdb/</code></td>
+          <td>DuckDB-WASM compiling <code>ossie.yaml</code> via <code>dax-sql</code> over exported <code>.duckdb</code> files (<code>/</code> &amp; <code>/sql/</code>)</td>
+          <td>Public (<a href="https://nemtracker.github.io/">nemtracker.github.io</a>)</td>
+        </tr>
+        <tr>
+          <td><strong>Fabric App — Iceberg</strong></td>
+          <td><code>front_end/clients/fabric_apps/duckdb_iceberg/</code></td>
+          <td>DuckDB-WASM compiling <code>ossie.yaml</code> via <code>dax-sql</code> directly over OneLake Iceberg (read-only SAS + OPFS)</td>
+          <td>Internal (Fabric SSO)</td>
+        </tr>
+      </tbody>
+    </table>
 
     <h2>Repository Layout</h2>
     <pre><code>analytics-as-code/
@@ -43,45 +115,20 @@
 ├── fabric/                       # fab CLI deploy orchestrator (deploy.py) &amp; Fabric items/ (Lakehouse, Notebook, Pipelines)
 ├── semantic_model/               # Stage 4: Single Apache Ossie model (ossie.yaml) + dax-sql CI check + deploy/XMLA scripts
 ├── front_end/                    # Stage 5: Shared dashboard UI (shared/), 3 clients/, build/, and parity/ suite
-├── website/                      # This tutorial site (published to djouallah.github.io/analytics-as-code/)
+├── website/                      # This site (published to djouallah.github.io/analytics-as-code/)
 └── .github/
     ├── skills/spec-driven-fabric-de/SKILL.md   # Reusable VS Code / GitHub Copilot agent skill
     └── workflows/                              # Focused CI/CD workflows (zero secrets via OIDC)</code></pre>
-
-    <h2>Three Supported Front-End Clients (One Shared UI, One Semantic Model)</h2>
-    <table>
-      <thead>
-        <tr><th>Client</th><th>Folder</th><th>Audience</th><th>Engine</th><th>Data Source</th></tr>
-      </thead>
-      <tbody>
-        <tr>
-          <td><strong>GitHub Pages</strong></td>
-          <td><code>front_end/clients/github_pages_duckdb/</code></td>
-          <td>Public (<a href="https://nemtracker.github.io/">nemtracker.github.io</a>)</td>
-          <td>DuckDB-WASM 2.0.1</td>
-          <td>Exported <code>.duckdb</code> copies of <code>mart</code> tables (serves <code>/</code> DAX objects &amp; <code>/sql/</code>)</td>
-        </tr>
-        <tr>
-          <td><strong>Fabric App — Iceberg</strong></td>
-          <td><code>front_end/clients/fabric_apps/duckdb_iceberg/</code></td>
-          <td>Internal (Fabric SSO)</td>
-          <td>DuckDB-WASM 2.0.1</td>
-          <td>OneLake Iceberg <code>mart</code> tables directly via read-only SAS + OPFS cache</td>
-        </tr>
-        <tr>
-          <td><strong>Fabric App — VertiPaq</strong></td>
-          <td><code>front_end/clients/fabric_apps/powerbi_vertipaq/</code></td>
-          <td>Internal (Fabric SSO)</td>
-          <td>Power BI Direct Lake</td>
-          <td>Deployed <code>nem</code> semantic model via Rayfin connector (no DuckDB/SQL)</td>
-        </tr>
-      </tbody>
-    </table>
 
     <p>
       Deep dive: <a href="https://github.com/djouallah/analytics-as-code/blob/main/doc/ARCHITECTURE.md"><code>doc/ARCHITECTURE.md</code></a>
       and <a href="https://github.com/djouallah/analytics-as-code/blob/main/front_end/README.md"><code>front_end/README.md</code></a>.
     </p>
+
+    <nav class="page-flow" aria-label="Reading path">
+      <a class="button" href="./">← Back: Overview</a>
+      <a class="button primary" href="tutorial.html">Next: 7-Step Tutorial →</a>
+    </nav>
   </main>
 
   <footer class="site-footer">

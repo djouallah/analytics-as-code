@@ -13,8 +13,8 @@
       <a class="brand" href="./">Analytics as Code</a>
       <nav class="site-nav" aria-label="Main">
         <a href="./">Overview</a>
-        <a href="tutorial.html">Tutorial</a>
         <a href="architecture.html">Architecture</a>
+        <a href="tutorial.html">Tutorial</a>
         <a class="active" href="bugs.html">Platform Gaps</a>
         <a href="https://nemtracker.github.io/" target="_blank" rel="noopener">Live Dashboard ↗</a>
         <a href="https://github.com/djouallah/analytics-as-code" target="_blank" rel="noopener">GitHub ↗</a>
@@ -29,9 +29,16 @@
       Tracked in Git at <a href="https://github.com/djouallah/analytics-as-code/blob/main/doc/BUGS.md"><code>doc/BUGS.md</code></a>.
     </p>
 
+    <div class="callout warn">
+      <p>
+        <strong>#1 CI/CD gap in Microsoft Fabric today:</strong> No OIDC federation between a
+        <strong>Fabric Workspace Identity</strong> and GitHub. Teams still have to request separate Entra App Registrations
+        from central IT instead of trusting a GitHub repo directly from their Workspace Identity.
+      </p>
+    </div>
+
     <h2 class="no-rule">A. Microsoft Fabric Platform</h2>
     <ul>
-      <li><strong>No OIDC federation between Fabric Workspace Identity and GitHub (biggest CI/CD pain point):</strong> Teams must still request separate Entra App Registrations from central IT instead of federating a Workspace Identity directly with GitHub OIDC.</li>
       <li><strong>Python notebooks lack Fabric Environment support:</strong> Runs must <code>pip install</code> pinned packages on every execution.</li>
       <li><strong>Python notebooks lack Azure CLI (<code>az</code>) support:</strong> Forces branching between <code>notebookutils.credentials.getToken(...)</code> inside Fabric and <code>az login</code> locally.</li>
       <li><strong>Fabric Warehouse (<code>dwh</code>) Parquet layout:</strong> V-Order is on by default, but Warehouse writes many smaller files (~2M-row row groups) with no custom sort or row-group control for Direct Lake.</li>
@@ -59,6 +66,11 @@
       <li><strong><code>dbt-fabricspark</code>:</strong> Omits <code>dbt-spark</code> from declared dependencies; <code>1.13.5</code> breaks profiles omitting <code>database</code> (pin <code>1.13.4</code>); runs <code>OPTIMIZE</code> automatically unless <code>DBT_FABRICSPARK_SKIP_OPTIMIZE=true</code>.</li>
       <li><strong>Polars / dbt v2 Fusion:</strong> <a href="https://github.com/dbt-labs/dbt/issues/17509"><code>dbt-labs/dbt#17509</code></a>, <a href="https://github.com/datamindedbe/dbt-polars/issues/82"><code>datamindedbe/dbt-polars#82</code></a>, <a href="https://github.com/pola-rs/polars/issues/31599"><code>pola-rs/polars#31599</code></a>.</li>
     </ul>
+
+    <nav class="page-flow" aria-label="Reading path">
+      <a class="button" href="tutorial.html">← Back: 7-Step Tutorial</a>
+      <a class="button" href="./">Return to Overview</a>
+    </nav>
   </main>
 
   <footer class="site-footer">
