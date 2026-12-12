@@ -1,0 +1,165 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1620 640" width="1620" height="640" role="img" aria-label="Spec-driven full-stack data engineering workflow: develop locally in VS Code with AI agents and instant DuckDB and dax-sql feedback; gate changes via GitHub Actions PR tests and zero-secret OIDC Service Principal; deploy to Microsoft Fabric strictly as the automated production runtime and serving layer.">
+  <defs>
+    <style>
+      text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+      .ch { font-size: 14px; font-weight: 700; letter-spacing: 1.3px; fill: #8c8c8c; text-anchor: middle; }
+      .t { font-size: 20px; font-weight: 700; fill: #f1f3f5; text-anchor: middle; }
+      .tl { font-size: 19px; font-weight: 700; fill: #f1f3f5; text-anchor: start; }
+      .s { font-size: 14.5px; fill: #c8ccd0; text-anchor: middle; }
+      .sl { font-size: 14px; fill: #c8ccd0; text-anchor: start; }
+      .dim { font-size: 13px; fill: #8c929a; text-anchor: middle; }
+      .badge { font-size: 12.5px; font-weight: 600; text-anchor: middle; }
+      .arrow-lbl { font-size: 13.5px; font-weight: 600; fill: #e8e8e8; text-anchor: middle; }
+      .arrow-sub { font-size: 12px; fill: #9a9a9a; text-anchor: middle; }
+      .foot { font-size: 14px; font-style: italic; fill: #9ca3af; text-anchor: middle; }
+    </style>
+    <marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#b8bec6"/>
+    </marker>
+    <marker id="arr-green" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#69db7c"/>
+    </marker>
+    <marker id="arr-amber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#ffd43b"/>
+    </marker>
+  </defs>
+
+  <!-- Background -->
+  <rect width="1620" height="640" fill="#121212"/>
+
+  <!-- Top Zone Headers -->
+  <text x="270" y="42" class="ch">1. VS CODE · LOCAL DEV (HUMANS &amp; AI AGENTS)</text>
+  <line x1="36" y1="54" x2="504" y2="54" stroke="#363636" stroke-width="1.5" stroke-dasharray="5,5"/>
+
+  <text x="760" y="42" class="ch">2. GITHUB ACTIONS · ZERO-SECRET GATE</text>
+  <line x1="596" y1="54" x2="924" y2="54" stroke="#363636" stroke-width="1.5" stroke-dasharray="5,5"/>
+
+  <text x="1300" y="42" class="ch">3. MICROSOFT FABRIC · RUNTIME &amp; SERVING ONLY</text>
+  <line x1="1016" y1="54" x2="1584" y2="54" stroke="#363636" stroke-width="1.5" stroke-dasharray="5,5"/>
+
+  <!-- Zone Containers -->
+  <rect x="36" y="72" width="468" height="498" rx="14" fill="#181b20" stroke="#2c3340" stroke-width="1.6"/>
+  <rect x="596" y="72" width="328" height="498" rx="14" fill="#181b20" stroke="#3a3322" stroke-width="1.6"/>
+  <rect x="1016" y="72" width="568" height="498" rx="14" fill="#181b20" stroke="#233834" stroke-width="1.6"/>
+
+  <!-- ==================== ZONE 1: VS CODE LOCAL DEV ==================== -->
+  <!-- spec.md -->
+  <rect x="64" y="98" width="412" height="82" rx="10" fill="#1f2530" stroke="#4dabf7" stroke-width="2"/>
+  <text x="270" y="131" class="t">spec.md</text>
+  <text x="270" y="158" class="s">Human owns data model, business rules &amp; architecture</text>
+
+  <line x1="270" y1="180" x2="270" y2="212" stroke="#b8bec6" stroke-width="2" marker-end="url(#arr)"/>
+
+  <!-- AI Agent + Skill -->
+  <rect x="64" y="216" width="412" height="88" rx="10" fill="#231f2e" stroke="#da77f2" stroke-width="2"/>
+  <text x="270" y="250" class="t">AI Coding Agent + Skill</text>
+  <text x="270" y="276" class="s">Copilot · Claude · Codex (LLM interchangeable)</text>
+  <text x="270" y="295" class="dim">Writes tests first, then SQL · Adversarial test review</text>
+
+  <line x1="270" y1="304" x2="270" y2="338" stroke="#69db7c" stroke-width="2" marker-end="url(#arr-green)"/>
+
+  <!-- Fast Local Loop -->
+  <rect x="64" y="342" width="412" height="196" rx="10" fill="#17261f" stroke="#69db7c" stroke-width="2.2"/>
+  <rect x="330" y="354" width="132" height="24" rx="12" fill="#234232"/>
+  <text x="396" y="370" class="badge" fill="#8ce99a">SECONDS · $0 CU</text>
+  <text x="84" y="373" class="tl">Fast Local Test Loop</text>
+
+  <text x="84" y="406" class="sl">• Python ingestion unit tests (offline)</text>
+  <text x="84" y="434" class="sl">• dbt build --target ci (local DuckDB)</text>
+  <text x="84" y="462" class="sl">• dax-sql local DAX tests on ossie.yaml</text>
+  <text x="84" y="490" class="sl">• az login → DEV workspace only (masked PII)</text>
+  <text x="84" y="520" class="sl" style="fill:#8ce99a;font-weight:600">↻ Iterate until all 3 test layers pass</text>
+
+  <!-- Zone 1 Footer -->
+  <text x="270" y="602" class="foot">Agents work 10× better with instant local feedback.</text>
+
+  <!-- ==================== ARROW 1 -> 2 ==================== -->
+  <line x1="504" y1="320" x2="590" y2="320" stroke="#ffd43b" stroke-width="2.4" marker-end="url(#arr-amber)"/>
+  <text x="550" y="302" class="arrow-lbl" style="fill:#ffd43b">git push</text>
+  <text x="550" y="344" class="arrow-sub">Pull Request</text>
+
+  <!-- ==================== ZONE 2: GITHUB ACTIONS ==================== -->
+  <!-- PR Gate -->
+  <rect x="622" y="128" width="276" height="128" rx="10" fill="#24221a" stroke="#ffd43b" stroke-width="2"/>
+  <text x="760" y="164" class="t">PR Quality Gate</text>
+  <text x="760" y="192" class="s">3-layer offline tests</text>
+  <text x="760" y="215" class="s">UI no-arithmetic lint</text>
+  <text x="760" y="238" class="s">Human peer review</text>
+
+  <line x1="760" y1="256" x2="760" y2="314" stroke="#ffd43b" stroke-width="2.2" marker-end="url(#arr-amber)"/>
+  <text x="760" y="292" class="arrow-sub" style="fill:#ffe066">merge to main</text>
+
+  <!-- OIDC Deploy -->
+  <rect x="622" y="320" width="276" height="186" rx="10" fill="#262019" stroke="#ffa94d" stroke-width="2.2"/>
+  <rect x="690" y="334" width="140" height="24" rx="12" fill="#3d2c14"/>
+  <text x="760" y="350" class="badge" fill="#ffc078">ZERO SECRETS</text>
+  <text x="760" y="386" class="t">OIDC Deploy</text>
+  <text x="760" y="414" class="s">Entra Service Principal</text>
+  <text x="760" y="438" class="s">dev → production Envs</text>
+  <text x="760" y="462" class="s">Required reviewers on PROD</text>
+  <text x="760" y="488" class="dim">Audited rebuilds via dispatch</text>
+
+  <!-- Zone 2 Footer -->
+  <text x="760" y="602" class="foot">No human deploys from a laptop to PROD.</text>
+
+  <!-- ==================== ARROW 2 -> 3 ==================== -->
+  <line x1="924" y1="320" x2="1010" y2="320" stroke="#3bc9db" stroke-width="2.4" marker-end="url(#arr)"/>
+  <text x="969" y="296" class="arrow-lbl" style="fill:#66d9e8">deploy</text>
+  <text x="969" y="342" class="arrow-sub">fabric-cicd</text>
+  <text x="969" y="358" class="arrow-sub">REST API</text>
+
+  <!-- ==================== ZONE 3: MICROSOFT FABRIC ==================== -->
+  <!-- Ingestion -->
+  <rect x="1044" y="96" width="246" height="106" rx="10" fill="#262318" stroke="#ffd43b" stroke-width="2"/>
+  <text x="1167" y="130" class="t">Python Ingestion</text>
+  <text x="1167" y="156" class="s">Raw Files/ + Parquet log</text>
+  <text x="1167" y="180" class="dim">Irreversible · Engine-neutral</text>
+
+  <!-- Arrow Ingestion -> dbt -->
+  <line x1="1290" y1="149" x2="1324" y2="149" stroke="#b8bec6" stroke-width="2" marker-end="url(#arr)"/>
+
+  <!-- Scheduled dbt -->
+  <rect x="1330" y="96" width="228" height="106" rx="10" fill="#1b2430" stroke="#4dabf7" stroke-width="2"/>
+  <text x="1444" y="130" class="t">Scheduled dbt</text>
+  <text x="1444" y="155" class="s">DuckDB · Polars · Sail</text>
+  <text x="1444" y="178" class="s">Fabric Spark (Livy) · DWH</text>
+
+  <!-- Arrow dbt -> OneLake -->
+  <line x1="1444" y1="202" x2="1444" y2="236" stroke="#b8bec6" stroke-width="2" marker-end="url(#arr)"/>
+
+  <!-- OneLake Open Tables -->
+  <rect x="1044" y="242" width="514" height="98" rx="10" fill="#16272b" stroke="#3bc9db" stroke-width="2.2"/>
+  <text x="1301" y="276" class="t">OneLake Open Tables (Iceberg / Delta)</text>
+  <text x="1301" y="302" class="s">Direct Lake Parquet layout (2–6M RG · global sort · dict stats · V-Order)</text>
+  <text x="1301" y="324" class="dim">Validated by live dbt test + scheduled compaction &amp; snapshot expiry</text>
+
+  <!-- Arrow OneLake -> Ossie -->
+  <line x1="1301" y1="340" x2="1301" y2="374" stroke="#69db7c" stroke-width="2.2" marker-end="url(#arr-green)"/>
+  <text x="1386" y="363" class="arrow-sub" style="fill:#8ce99a">all tests green ✓</text>
+
+  <!-- Apache Ossie Semantic View -->
+  <rect x="1044" y="380" width="514" height="72" rx="10" fill="#251d2e" stroke="#da77f2" stroke-width="2"/>
+  <text x="1301" y="411" class="t">Apache Ossie (ossie.yaml)</text>
+  <text x="1301" y="436" class="s">Native Fabric Semantic Views Publish API (Direct Lake on OneLake)</text>
+
+  <!-- Arrow Ossie -> Consumers -->
+  <line x1="1145" y1="452" x2="1145" y2="480" stroke="#b8bec6" stroke-width="1.8" marker-end="url(#arr)"/>
+  <line x1="1301" y1="452" x2="1301" y2="480" stroke="#b8bec6" stroke-width="1.8" marker-end="url(#arr)"/>
+  <line x1="1457" y1="452" x2="1457" y2="480" stroke="#b8bec6" stroke-width="1.8" marker-end="url(#arr)"/>
+
+  <!-- Consumers Row -->
+  <rect x="1044" y="486" width="162" height="58" rx="8" fill="#1f2924" stroke="#69db7c" stroke-width="1.8"/>
+  <text x="1125" y="512" class="s" style="fill:#f1f3f5;font-weight:700">Power BI</text>
+  <text x="1125" y="532" class="dim">Direct Lake</text>
+
+  <rect x="1220" y="486" width="162" height="58" rx="8" fill="#1f2924" stroke="#69db7c" stroke-width="1.8"/>
+  <text x="1301" y="512" class="s" style="fill:#f1f3f5;font-weight:700">Fabric Apps</text>
+  <text x="1301" y="532" class="dim">Iceberg / VertiPaq</text>
+
+  <rect x="1396" y="486" width="162" height="58" rx="8" fill="#1f2924" stroke="#69db7c" stroke-width="1.8"/>
+  <text x="1477" y="512" class="s" style="fill:#f1f3f5;font-weight:700">AI Agents</text>
+  <text x="1477" y="532" class="dim">Governed metrics</text>
+
+  <!-- Zone 3 Footer -->
+  <text x="1300" y="602" class="foot">Fabric runs production &amp; refreshes BI only when tests pass.</text>
+</svg>
