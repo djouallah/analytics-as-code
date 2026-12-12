@@ -183,3 +183,39 @@ iceberg_as_code:
         memory_limit: 10GB
         temp_directory: /tmp/duckdb_spill
         azure_transport_option_type: "{{ env_var('AZURE_TRANSPORT_OPTION_TYPE', 'default') }}"
+
+    # Same OneLake catalog as prod, with iceberg loaded from core_nightly for pure-SQL table
+    # maintenance (`dbt run-operation maintain_tables --target maintain` on dbt v1).
+    maintain:
+      type: duckdb
+      path: ':memory:'
+      threads: 1
+      schema: "{{ env_var('DBT_SCHEMA', 'mart') }}"
+      settings:
+        TimeZone: UTC
+      config_options:
+        memory_limit: 10GB
+        temp_directory: /tmp/duckdb_spill
+      extensions:
+        - parquet
+        - httpfs
+        - json
+        - name: iceberg
+          repo: core_nightly
+      secrets:
+        - type: azure
+          name: onelake_storage
+          provider: access_token
+          access_token: "{{ env_var('ONELAKE_TOKEN') }}"
+      attach:
+        - path: "{{ env_var('WAREHOUSE_PATH') }}"
+          alias: iceberg_catalog
+          type: iceberg
+          options:
+            endpoint: "{{ env_var('ONELAKE_ENDPOINT') }}"
+            token: "{{ env_var('ONELAKE_TOKEN') }}"
+            access_delegation_mode: 'none'
+            stage_create_tables: 0
+            skip_create_table_metadata_updates: 1
+            default_schema: dbo
+      database: iceberg_catalog

@@ -66,11 +66,7 @@ jobs:
           cache-dependency-path: requirements.txt
       - name: Install dbt v1 (Python)
         if: env.DBT_VERSION == 'v1'
-        run: |
-          pip install -r requirements.txt
-          if [ "${{ inputs.run_maintain }}" = "true" ]; then
-            python -c "import duckdb; duckdb.sql('FORCE INSTALL iceberg FROM core_nightly')"
-          fi
+        run: pip install -r requirements.txt
       - name: Install dbt v2 (Rust binary, DuckDB 2.0.1 + iceberg core_nightly)
         if: env.DBT_VERSION == 'v2'
         run: |
@@ -78,7 +74,7 @@ jobs:
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
           "$HOME/.local/bin/dbt" --version
       - name: Cache DuckDB extensions (v1 only)
-        if: env.DBT_VERSION == 'v1'
+        if: env.DBT_VERSION == 'v1' && inputs.run_maintain != true
         # Extension binaries sit in a folder per duckdb version: a newer duckdb installs its own.
         uses: actions/cache@v4
         with:
@@ -113,9 +109,10 @@ jobs:
       - name: Pure-SQL Iceberg table maintenance (v1)
         if: env.DBT_VERSION == 'v1' && inputs.run_maintain == true
         run: |
+          python -c "import duckdb; duckdb.sql('FORCE INSTALL iceberg FROM core_nightly')"
           if [ -n "${{ inputs.maintain_tables }}" ]; then
             ARGS=$(python3 -c 'import json, sys; print(json.dumps({"tables": [t.strip() for t in sys.argv[1].split(",") if t.strip()]}))' "${{ inputs.maintain_tables }}")
-            dbt run-operation maintain_tables --args "$ARGS" --target prod --project-dir dbt --profiles-dir dbt
+            dbt run-operation maintain_tables --args "$ARGS" --target maintain --project-dir dbt --profiles-dir dbt
           else
-            dbt run-operation maintain_tables --target prod --project-dir dbt --profiles-dir dbt
+            dbt run-operation maintain_tables --target maintain --project-dir dbt --profiles-dir dbt
           fi
