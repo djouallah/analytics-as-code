@@ -28,12 +28,12 @@ on:
         type: boolean
         default: true
       publish_mode:
-        description: "semantic-view: Fabric native Semantic Views REST API from ossie.yaml (beta); tmsl: ossie_to_bim + fabric-cicd"
+        description: "tmsl: ossie_to_bim + fabric-cicd (works with Service Principals); semantic-view: Fabric native Semantic Views REST API (beta; currently rejects SPs as Free User)"
         type: choice
-        default: semantic-view
+        default: tmsl
         options:
-          - semantic-view
           - tmsl
+          - semantic-view
       parity:
         description: "Power BI parity: ask the deployed model the page's queries (it costs the capacity's CU)"
         type: boolean
@@ -124,7 +124,7 @@ jobs:
       - name: Publish the model
         if: inputs.publish || env.PUBLISH == 'true'
         env:
-          PUBLISH_MODE: ${{ inputs.publish_mode || 'semantic-view' }}
+          PUBLISH_MODE: ${{ inputs.publish_mode || 'tmsl' }}
         run: python semantic_model/scripts/deploy_model.py
       - name: Mint Power BI token
         run: |

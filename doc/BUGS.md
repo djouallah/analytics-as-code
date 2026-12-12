@@ -7,7 +7,10 @@ Tracked separately from the blog post so the post stays focused.
 - **Python notebooks lack Fabric Environment support:** Must `pip install` pinned packages every run.
 - **Python notebooks lack Azure CLI (`az`) support:** Forces branching between `notebookutils.credentials.getToken(...)` in Fabric and `az login` locally.
 - **Fabric Warehouse (`dwh`) Parquet layout:** V-Order is on by default, but Warehouse writes many smaller files (~2M-row row groups) with no custom sort or row-group control for Direct Lake.
-- **Fabric Semantic Views preview constraints (`POST .../semanticViews/{view}/publish?beta=true`):** Native Ossie-to-Direct-Lake publishing is live in preview (Lakehouse only, zero `model.bim`), but cannot yet publish in workspaces connected to Git, deployment pipelines, Power Platform solutions, or workspace-level private links (`--mode tmsl` fallback needed there).
+- **Fabric Semantic Views preview constraints (`POST .../semanticViews/{view}/publish?beta=true`):**
+  - **Service Principal rejected as Free User (live-reproduced 2026-12-12 on `power`):** Calling `publish?beta=true` as an Entra Service Principal compiles `0.2.0.dev0` cleanly, then fails with `HTTP 400: Free User cannot apply model changes, upgrade to PowerBI Pro` (SPs have no user Pro license; `--mode tmsl` via `fabric-cicd` works with the exact same SP).
+  - **Version pinned to `0.2.0.dev0`:** Rejects Ossie `0.3.0.dev0` with `OSSIE_VERSION_MISMATCH`.
+  - **Extensions & workspace limits:** Ignores `custom_extensions` (no `bothDirections`, `formatString`, `isHidden`), targets Lakehouses only, and blocks workspaces connected to Git, deployment pipelines, Power Platform solutions, or private links.
 - **Service Principal blocked on Power BI REST `executeQueries`:** Power BI REST `executeQueries` returns 401 to Service Principals on Direct Lake SSO models (forcing XMLA / ADOMD.NET in CI for automated DAX checks).
 
 ## B. `microsoft/fabric-cli` (`fab`) Gaps

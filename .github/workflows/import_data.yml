@@ -106,7 +106,7 @@ jobs:
           python -m venv .venv-read
           .venv-read/bin/pip install -q "duckdb>=2.0.0"
           python -m venv .venv-write
-          .venv-write/bin/pip install -q "duckdb==1.5.6"
+          .venv-write/bin/pip install -q "duckdb>=2.0.0"
 
       # The files are a copy of the mart tables, with no rule of their own
       # (front_end/clients/github_pages_duckdb/scripts/cache_catalog.py). Which file a table goes into is all that is decided here.

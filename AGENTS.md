@@ -1162,11 +1162,7 @@ image, and the packages those pins pull in.
   (`catalog/maintain.py`, `FORCE INSTALL iceberg FROM core_nightly`): duckdb-iceberg main
   built for the installed duckdb, DuckDB's official extension channel. Its expiry deletes the
   files it frees; the release's does not yet. dbt's runs keep the release's extension.
-- **`import_data.yml`'s write venv stays on the 1.5 line (`duckdb==1.5.6`)** for now: it
-  builds the `.duckdb` files deployed to the NemTracker dashboard, which DuckDB-WASM 2.0.1
-  reads cleanly while keeping compatibility with cached 1.5 readers during rollout and
-  allowing instant rollback. Parquet is the handoff between the two venvs: 1.5 can't read
-  tables that compaction rewrote with the 2.0 build.
+- **`import_data.yml` and `front_end/parity` now use DuckDB 2.0.1 (`duckdb>=2.0.0` / `@duckdb/node-api@2.0.1-r.1`)** end to end, matching DuckDB-WASM 2.0.1 (`@duckdb/duckdb-wasm@1.33.1-dev129.0`) and Python `dbt-duckdb`.
 - **The GitHub page and the Iceberg Fabric app pin `@duckdb/duckdb-wasm@1.33.1-dev129.0`**
   (DuckDB 2.0.1, `next` dist-tag on npm), a dev build
   because nothing stable has shipped since 1.33.0. Don't take npm's `latest` tag: it points
