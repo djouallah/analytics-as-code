@@ -13,12 +13,12 @@ on:
   workflow_dispatch:
     inputs:
       dbt_version:
-        description: 'dbt engine for tests & SQL maintenance (v2 = Rust dbt v2.0.20 + DuckDB 2.0.1 + iceberg core_nightly; v1 = Python dbt-core 1.12.5)'
+        description: 'dbt engine for tests & SQL maintenance (v1 = Python dbt-core 1.12.5; v2 = Rust dbt v2.0.20 + DuckDB 2.0.1 + iceberg core_nightly)'
         type: choice
-        default: v2
+        default: v1
         options:
-          - v2
           - v1
+          - v2
       run_tests:
         description: 'Run full dbt test suite (146 data integrity + business logic tests)'
         type: boolean
@@ -54,7 +54,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 90
     env:
-      DBT_VERSION: ${{ inputs.dbt_version || 'v2' }}
+      DBT_VERSION: ${{ inputs.dbt_version || 'v1' }}
     steps:
       - uses: actions/checkout@v4
       - name: Set up Python (v1 only)
@@ -66,7 +66,11 @@ jobs:
           cache-dependency-path: requirements.txt
       - name: Install dbt v1 (Python)
         if: env.DBT_VERSION == 'v1'
-        run: pip install -r requirements.txt
+        run: |
+          pip install -r requirements.txt
+          if [ "${{ inputs.run_maintain }}" = "true" ]; then
+            python -c "import duckdb; duckdb.sql('FORCE INSTALL iceberg FROM core_nightly')"
+          fi
       - name: Install dbt v2 (Rust binary, DuckDB 2.0.1 + iceberg core_nightly)
         if: env.DBT_VERSION == 'v2'
         run: |
