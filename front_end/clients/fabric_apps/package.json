@@ -1,0 +1,10 @@
+{
+  "name": "nemtracker-fabric",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "The Fabric apps (Rayfin): the shared dashboard on one engine each, duckdb_iceberg/ (DuckDB-WASM over OneLake Iceberg) and powerbi_vertipaq/ (Power BI Direct Lake / VertiPaq). The Rayfin CLI for both: run it in an app's folder.",
+  "devDependencies": {
+    "@microsoft/rayfin-cli": "^1.36.1"
+  }
+}

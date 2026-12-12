@@ -6,7 +6,7 @@
 -- over OneLake twice per model per run (fct_scada: 80-175 s each) to find, most runs,
 -- nothing to do.
 --
--- A reset row (csv_filename NULL) for a model, appended by scripts/rebuild_table.py after
+-- A reset row (csv_filename NULL) for a model, appended by catalog/rebuild_table.py after
 -- it drops that fact, makes every file older than it pending again: a rebuild refills the
 -- fact from the archive at process_limit files per run, as before.
 --

@@ -2,7 +2,7 @@ name: Deploy Semantic Model
 
 # Publishes semantic_model/ossie.yaml, as the model.bim it stands for (a Direct Lake model over the catalog's
 # Iceberg tables) to the workspace that holds the lakehouse, then refreshes the model and asks it, in DAX over
-# XMLA, a row count per table and its measures (scripts/check_model.py).
+# XMLA, a row count per table and its measures (semantic_model/scripts/check_model.py).
 #
 # Manual only: it creates or updates a Fabric item. It touches no table and no dashboard
 # file. The identity is the catalog's (the same OIDC login as Process Data), so the model
@@ -69,11 +69,12 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "24"
-      # yaml, for semantic_model/ossie.yaml: deploy_model.py writes Power BI's model.bim from it
-      # (scripts/ossie_to_bim.mjs), and the parity scripts stage the page with it.
-      - run: npm ci --prefix scripts --no-audit --no-fund
+      # yaml & dax-sql, for semantic_model/ossie.yaml: deploy_model.py writes Power BI's
+      # model.bim from it (semantic_model/scripts/ossie_to_bim.mjs), and the parity scripts
+      # stage the page with it.
+      - run: npm ci --no-audit --no-fund
       - name: Install the ADOMD.NET client
-        # What scripts/check_model.py asks its DAX through (XMLA). The .NET Core build runs on
+        # What semantic_model/scripts/check_model.py asks its DAX through (XMLA). The .NET Core build runs on
         # Linux under pythonnet; publishing a throwaway project that references it puts the
         # DLL and everything it depends on in one folder.
         run: |
@@ -115,7 +116,7 @@ jobs:
           fi
       - name: Publish the model
         if: inputs.publish || env.PUBLISH == 'true'
-        run: python scripts/deploy_model.py
+        run: python semantic_model/scripts/deploy_model.py
       - name: Mint Power BI token
         run: |
           TOKEN=$(az account get-access-token --resource https://analysis.windows.net/powerbi/api --query accessToken -o tsv)
@@ -125,15 +126,15 @@ jobs:
         if: inputs.publish || env.PUBLISH == 'true'
         env:
           PYTHONNET_RUNTIME: coreclr
-        run: python scripts/check_model.py
+        run: python semantic_model/scripts/check_model.py
       - name: The dashboard's files
-        # What the dashboard has deployed (scripts/parity/fetch_data.sh). Both checks below
+        # What the dashboard has deployed (front_end/parity/fetch_data.sh). Both checks below
         # run over them.
         run: |
-          bash scripts/parity/fetch_data.sh "$RUNNER_TEMP/data"
-          cd scripts/parity && npm ci --no-audit --no-fund
+          bash front_end/parity/fetch_data.sh "$RUNNER_TEMP/data"
+          cd front_end/parity && npm ci --no-audit --no-fund
       - name: Power BI parity, the page's queries on the model and on the dashboard's files
-        # scripts/parity: every query the page sends, as the compiler writes its DAX and its
+        # front_end/parity: every query the page sends, as the compiler writes its DAX and its
         # SQL, run over the files the dashboard has deployed (DuckDB) and asked of the model
         # just deployed (XMLA); the rows have to be the same. The model is the reference.
         # Only when asked (`parity`): the queries cost the capacity's CU.
@@ -145,7 +146,7 @@ jobs:
         run: |
           set -euo pipefail
           data="$RUNNER_TEMP/data"
-          (cd scripts/parity && node page_queries.mjs "$data" "$RUNNER_TEMP/parity.json")
+          (cd front_end/parity && node page_queries.mjs "$data" "$RUNNER_TEMP/parity.json")
           # since: the same queries built from that commit's compiler, queries and model;
           # a query whose key is the same there is not asked again. By default the commit of
           # the last green run that asked them (its name ends in "+ parity"): what it asked
@@ -162,18 +163,20 @@ jobs:
             git worktree add -q "$RUNNER_TEMP/since" "$SINCE"
             if [ -f "$RUNNER_TEMP/since/.gitmodules" ]; then
               git -C "$RUNNER_TEMP/since" submodule update --init -q  # older commit: dax-sql/ submodule
+            elif grep -q '"dax-sql"' "$RUNNER_TEMP/since/package.json" 2>/dev/null; then
+              npm ci --prefix "$RUNNER_TEMP/since" --no-audit --no-fund
             elif grep -q '"dax-sql"' "$RUNNER_TEMP/since/scripts/package.json" 2>/dev/null; then
               npm ci --prefix "$RUNNER_TEMP/since/scripts" --no-audit --no-fund
             fi
-            (cd scripts/parity && node page_queries.mjs "$data" "$RUNNER_TEMP/since.json" "$RUNNER_TEMP/since")
+            (cd front_end/parity && node page_queries.mjs "$data" "$RUNNER_TEMP/since.json" "$RUNNER_TEMP/since")
             since=("$RUNNER_TEMP/since.json")
           fi
-          python scripts/parity_model.py "$RUNNER_TEMP/parity.json" "${since[@]}"
+          python semantic_model/scripts/parity_model.py "$RUNNER_TEMP/parity.json" "${since[@]}"
       - name: The SQL page against the page through the model
-        # scripts/parity/sql_page.mjs: every question of the SQL page (front_end/page/sql)
-        # against the same question of the DAX page (front_end/page/dax), over the
+        # front_end/parity/sql_page.mjs: every question of the SQL page (front_end/shared/queries/sql)
+        # against the same question of the DAX page (front_end/shared/queries/dax), over the
         # dashboard's files: the same rows. The parity holds the DAX page's to the model, so
         # this holds the SQL page's to it too. A changed measure that the SQL page does not
         # follow fails here. It asks the model nothing, so it always runs.
         if: ${{ !cancelled() }}
-        run: cd scripts/parity && node sql_page.mjs "$RUNNER_TEMP/data"
+        run: cd front_end/parity && node sql_page.mjs "$RUNNER_TEMP/data"

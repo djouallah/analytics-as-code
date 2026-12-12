@@ -1,0 +1,10 @@
+{
+  "name": "analytics-as-code",
+  "private": true,
+  "type": "module",
+  "description": "Shared Node dependencies: dax-sql (the DAX/SQL compiler and Ossie reader, staged into front_end/ and imported by front_end/parity and semantic_model/scripts/ossie_to_bim.mjs) and yaml (to read semantic_model/ossie.yaml). Installed with `npm ci` at repo root.",
+  "dependencies": {
+    "dax-sql": "0.3.0",
+    "yaml": "2.8.1"
+  }
+}

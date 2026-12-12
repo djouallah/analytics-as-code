@@ -1,5 +1,5 @@
 -- Shared landing.processed_files watermark table (Polars): exact same schema as DuckDB/Spark.
--- Incremental runs send nothing here; scripts/run_polars.py appends completed landing batches.
+-- Incremental runs send nothing here; dbt/runners/run_polars.py appends completed landing batches.
 {{ config(
     materialized='incremental',
     incremental_strategy='append',

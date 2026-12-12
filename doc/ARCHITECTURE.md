@@ -33,14 +33,14 @@ describes the version in use, not the product.
 - **CI validates SQL on every code change.** `dbt build --target ci` runs all models + tests on plain DuckDB, with real downloads (two files per feed).
 - **Loading skips tests.** The hourly processing cadence is too frequent for expensive test runs against live tables, so `run_pipeline` only runs `dbt run`.
 - **Tests run daily.** `test_pipeline` runs `dbt test --target prod`: the complete suite against the live Iceberg tables — uniqueness, not_null, accepted_values, and file completeness checks.
-- **Tables are maintained daily.** After its 21:00 UTC load, the Fabric pipeline `run_pipeline` runs `scripts/maintain.py` on DuckDB (the iceberg extension from core_nightly) per table: it compacts the small data files and expires snapshots older than a day, deleting the files only they reached. Orphan files are not removed yet: duckdb-iceberg can't delete them on Azure (duckdb/duckdb-iceberg#1842). Maintenance never fails the pipeline.
+- **Tables are maintained daily.** After its 21:00 UTC load, the Fabric pipeline `run_pipeline` runs `catalog/maintain.py` on DuckDB (the iceberg extension from core_nightly) per table: it compacts the small data files and expires snapshots older than a day, deleting the files only they reached. Orphan files are not removed yet: duckdb-iceberg can't delete them on Azure (duckdb/duckdb-iceberg#1842). Maintenance never fails the pipeline.
 
 ## Grain Reduction
 
 Source data arrives at 5-minute resolution (rooftop solar every half hour). The raw Iceberg tables (`landing`) store everything at the grain it arrives in — no data is lost. What the clients read is a second set of tables built from them (`mart`): one row per unit and 5 minutes with its price on it, and the aggregates, per day and per hour of day by month. To give a sense of scale: ~1 billion raw records, ~300 million rows in the largest raw table, ~13 million 5-minute rows in one half-year dashboard file.
 
 - **In dbt:** every table a chart reads is a dbt model, the aggregates included, because Direct Lake has no views. Rooftop solar is stored half-hourly, as published (`fct_rooftop`); `fct_summary` holds it as five units, `ROOFTOP_<region>`, on the straight line between two half hours.
-- **At import time:** `scripts/cache_catalog.py` copies those tables as they are into DuckDB files for the browser, with no rule of its own. It only decides the split: the 5-minute history as one file per half-year (each under GitHub's 100 MB per-file limit), the last 14 days as a small file refreshed every hour, the dimensions and aggregates in their own files.
+- **At import time:** `front_end/clients/github_pages_duckdb/scripts/cache_catalog.py` copies those tables as they are into DuckDB files for the browser, with no rule of its own. It only decides the split: the 5-minute history as one file per half-year (each under GitHub's 100 MB per-file limit), the last 14 days as a small file refreshed every hour, the dimensions and aggregates in their own files.
 - **In the model:** a quantity is one measure, and the measure picks the table: the 5-minute table when a time of day is asked for, the daily one otherwise. The daily tables store the sums the 5-minute measure sums, so both grains give the same number.
 - **At query time:** the page reads 5-minute data up to 7 days (downloading only the half-years the range touches, and none for the default last 3 days), the daily and hour-of-day tables beyond. This keeps queries fast in single-threaded DuckDB-WASM.
 
@@ -56,16 +56,17 @@ Source data arrives at 5-minute resolution (rooftop solar every half hour). The 
 
 One semantic model (`semantic_model/ossie.yaml`), its clients under `front_end/`:
 
-- `page/` is the page, written once (`front_end/page/index.html`). A host only decides how
+- `shared/` is the page, written once (`front_end/shared/index.html`), plus its two query
+  overlays under `shared/queries/` (`dax/` and `sql/`). A host only decides how
   the browser reaches the data (its `storage/data.js`, staged over the page), so a chart
   is written once and reaches every engine.
-- `github/` is GitHub Pages: DuckDB-WASM over `.duckdb` copies of the tables.
-- `fabric_app/iceberg/` is a Fabric app: DuckDB-WASM over the Iceberg catalog, reading the
+- `clients/github_pages_duckdb/` is GitHub Pages: DuckDB-WASM over `.duckdb` copies of the tables.
+- `clients/fabric_apps/duckdb_iceberg/` is a Fabric app: DuckDB-WASM over the Iceberg catalog, reading the
   tables in place.
-- `fabric_app/vertipaq/` is a Fabric app with the deployed model as its engine, its queries
+- `clients/fabric_apps/powerbi_vertipaq/` is a Fabric app with the deployed model as its engine, its queries
   run by Power BI. `deploy_fabric.yml` installs it with the rest of the project (lakehouse,
-  `fabric_items/` notebook and pipeline, model) into one workspace. The two Fabric apps share
-  `fabric_app/common/` (the build and the sign-in) and the Rayfin CLI (`fabric_app/package.json`).
+  `fabric/items/` notebook and pipeline, model) into one workspace. The two Fabric apps share
+  `clients/fabric_apps/common/` (the build and the sign-in) and the Rayfin CLI (`clients/fabric_apps/package.json`).
 
 A measure is written once, in the model, and reaches every client.
 
@@ -76,8 +77,8 @@ A measure is written once, in the model, and reaches every client.
 | Engine | DuckDB-WASM, in the browser | DuckDB-WASM, in the browser | VertiPaq, in Fabric |
 | Data | `.duckdb` files next to the page | the `mart` Iceberg tables, read in place with a read-only SAS | the `mart` Iceberg tables, Direct Lake, no copy |
 | 5-minute history | one file per half-year, downloaded | the tables as they are | the tables as they are |
-| Host code | `front_end/github/` | `front_end/fabric_app/iceberg/site/storage/` | `front_end/fabric_app/vertipaq/site/storage/` |
-| Deployed by | `build.yml` (page), `import_data.yml` (data) | `rayfin up` from `front_end/fabric_app/iceberg/`, or `deploy_fabric.yml` | `deploy_fabric.yml` |
+| Host code | `front_end/clients/github_pages_duckdb/storage/` | `front_end/clients/fabric_apps/duckdb_iceberg/site/storage/` | `front_end/clients/fabric_apps/powerbi_vertipaq/site/storage/` |
+| Deployed by | `build.yml` (page), `import_data.yml` (data) | `rayfin up` from `front_end/clients/fabric_apps/duckdb_iceberg/`, or `deploy_fabric.yml` | `deploy_fabric.yml` |
 
 ### The layers of the dashboard
 
@@ -86,12 +87,12 @@ on purpose: the point is the layers, not their maturity.
 
 | Layer | Here | In a real product |
 |---|---|---|
-| Consumer | `front_end/page/index.html` | the BI tool |
+| Consumer | `front_end/shared/index.html` | the BI tool |
 | Query language | a query of the model's fields (`frontend/queries.js`), which the compiler writes as DAX | DAX, MDX, VizQL, Malloy, a metrics request |
 | Semantic model | `semantic_model/ossie.yaml`, Apache Ossie with DAX measures (the TMSL in its `POWER_BI` extensions) | a Tabular model (TMSL, TMDL), LookML, MetricFlow YAML |
 | Compiler | `dax-sql` | MetricFlow, Cube's schema compiler, Malloy's compiler, Looker's SQL generator, Power BI's formula engine, Tableau's VizQL |
 | Engine | DuckDB-WASM | the warehouse, VertiPaq, Hyper |
-| Storage | `front_end/page/storage/` | the lakehouse or warehouse connection |
+| Storage | `front_end/shared/storage/` + client `storage/data.js` | the lakehouse or warehouse connection |
 
 - **The semantic model** describes the tables, their relationships and the measures, each
   with a description. It is an Apache Ossie model (`ossie.yaml`), its measures in DAX, and
@@ -112,7 +113,7 @@ on purpose: the point is the layers, not their maturity.
   compiler turns into the DAX it stands for and then SQL, so its figures are the model's
   measures; any other SQL runs as written over the views. Its CSV export is the rows of that
   SQL.
-- **The same page asking in SQL** is `front_end/page/sql/`, at `sql/` on the site: the
+- **The same page asking in SQL** is `front_end/shared/queries/sql/`, at `sql/` on the site: the
   same `index.html`, storage and model, and its own `frontend/queries.js`, each query a
   SELECT over the model (`SELECT dim_calendar.date, AGG("Generation MWh") FROM model ...`).
   dax-sql reads it into the same syntax tree a DAX query is, so the compiler builds one plan
@@ -121,16 +122,16 @@ on purpose: the point is the layers, not their maturity.
 
 ### How the page is checked
 
-- `scripts/parity/page_lint.mjs` (every push): no arithmetic on numbers in the page's script
+- `front_end/parity/page_lint.mjs` (every push): no arithmetic on numbers in the page's script
   or in either `queries.js`, so every figure is a measure.
-- `scripts/parity/page_queries.mjs` and `scripts/parity_model.py`: every query of the page,
+- `front_end/parity/page_queries.mjs` and `semantic_model/scripts/parity_model.py`: every query of the page,
   over a set of page states, compiled to SQL and run on the deployed files, and its DAX run
   by the deployed model; the rows compared. `deploy_model.yml` runs it when dispatched with
   `parity=true` (model queries cost capacity), for the queries that changed since the last
   green run.
-- `scripts/parity/sql_page.mjs`: the SQL page's rows against the DAX page's, in the same
+- `front_end/parity/sql_page.mjs`: the SQL page's rows against the DAX page's, in the same
   states.
-- `scripts/check_model.py` (every model deploy): a refresh, row counts, and each measure per
+- `semantic_model/scripts/check_model.py` (every model deploy): a refresh, row counts, and each measure per
   day for the newest week.
 
 ### How a Power BI report asks
@@ -168,29 +169,34 @@ backend to run, no query service, no copy of the data.
 ## Project Structure
 
 ```
-├── dbt/models/
-│   ├── staging/          # Python ingestion model
-│   ├── dimensions/       # Dimension tables (calendar, units, regions, links, time, months)
-│   └── marts/            # Incremental fact tables (landing) and the tables the model reads (mart)
-├── dbt/macros/               # Iceberg adapter overrides, the pending-files and date-bounds helpers
-├── scripts/              # The cache (Iceberg → DuckDB files), table maintenance, deploys, parity/
-├── semantic_model/       # The one semantic model (ossie.yaml): what every client reads; the deploy writes the Fabric item from it
-├── front_end/            # Its clients
-│   ├── page/             # The page, written once, and its two ways of asking
-│   │   ├── common/       # index.html, frontend/ (draws, Logs tab), storage/ (the host, the tables as views), semantic/ (the model's queries), dag/ (dbt docs)
-│   │   ├── dax/          # the queries as objects of the model's fields: frontend/queries.js; served at /
-│   │   └── sql/          # the queries as SELECTs over the model: frontend/queries.js; served at sql/
-│   ├── github/           # GitHub Pages: its data source (data.js, history.js, views.js), DuckDB-WASM over .duckdb copies
-│   ├── fabric_app/       # The page as Fabric apps, one per engine; package.json (the Rayfin CLI) for both
-│   │   ├── common/       # build.mjs and the Fabric sign-in (site/storage/auth.js)
-│   │   ├── iceberg/      # DuckDB-WASM over the Iceberg catalog: its data source and the Rayfin project (function openCatalog)
-│   │   └── vertipaq/     # the deployed model as the engine: its host code and the Rayfin project (deploy_fabric.yml)
-├── fabric_items/         # The lakehouse, notebook and pipeline deploy_fabric.yml installs into a workspace
+├── ingestion/            # Engine-neutral AEMO downloader & Parquet archive log
+├── dbt/                  # Multi-engine SQL models, engine runners, requirements, macros & tests
+│   ├── models/
+│   │   ├── duckdb/       #   DuckDB dialect models (dimensions & marts)
+│   │   ├── spark/        #   Spark SQL models shared by Sail & Velox
+│   │   └── polars/       #   Polars SQL models
+│   ├── runners/          #   run_sail.py, run_velox.py, run_polars.py
+│   ├── requirements/     #   duckdb.txt, sail.txt, velox.txt, polars.txt
+│   ├── macros/           #   Iceberg adapter overrides, pending-files and date-bounds helpers
+│   ├── tests/            #   dbt data integrity & business logic tests
+│   ├── dbt_project.yml
+│   └── profiles.yml      #   ci (in-memory) / dev / prod / sail / velox / polars / v2 / maintain
+├── catalog/              # OneLake Iceberg catalog ops (maintain.py, rebuild_table.py, probes)
+├── fabric/               # Fabric workspace deploy orchestrator (deploy.py) & items/ (lakehouse, notebook, pipelines)
+├── semantic_model/       # The one Apache Ossie model (ossie.yaml) + Power BI build/deploy/check/parity scripts/
+├── front_end/            # Shared web UI, supported clients, staging build, and parity suite
+│   ├── shared/           #   The dashboard UI written once (index.html, frontend/, semantic/, storage/, dag/)
+│   │   └── queries/      #     dax/ (query objects, served at /) and sql/ (SELECT ... FROM model, served at /sql/)
+│   ├── clients/          #   Every supported deployment target / engine host
+│   │   ├── github_pages_duckdb/       # Public GitHub Pages: DuckDB-WASM over .duckdb copies (storage/ + scripts/)
+│   │   └── fabric_apps/               # Internal Fabric apps (Rayfin CLI in package.json + common/ build & SSO)
+│   │       ├── duckdb_iceberg/        #   DuckDB-WASM over OneLake Iceberg via SAS (rayfin/ + site/)
+│   │       └── powerbi_vertipaq/      #   Power BI Direct Lake / VertiPaq via DAX connector (rayfin/ + site/)
+│   ├── build/            #   stage_pages.mjs, stamp_build.mjs
+│   └── parity/           #   Compiler tests, lint, SQL-vs-DAX parity, and A/B benchmarks
 ├── doc/                  # This file and the architecture diagram
-├── dbt/tests/                # dbt data tests
-├── .github/workflows/    # CI/CD pipelines
-├── dbt/dbt_project.yml
-└── dbt/profiles.yml          # ci (in-memory) / dev / prod (Iceberg)
+├── package.json          # Shared Node dependencies (dax-sql, yaml)
+└── .github/workflows/    # CI/CD pipelines
 ```
 
 ## Limits
@@ -322,10 +328,11 @@ and `LAKE_CLIENT_ID`.
 ### Local Development
 
 ```bash
-pip install -r requirements.txt
+pip install -r ingestion/requirements.txt -r dbt/requirements/duckdb.txt
 
 # Validate the models on plain DuckDB (no catalog needed). It runs the download
 # for real: two files per feed, archived under /tmp.
+python ingestion/ingest.py
 dbt build --target ci --project-dir dbt --profiles-dir dbt
 ```
 
@@ -354,8 +361,9 @@ Everything else is Rayfin — see the
 [Rayfin documentation](https://learn.microsoft.com/fabric/embedded/rayfin/overview):
 
 ```bash
-cd front_end/fabric_app && npm ci && npm ci --prefix ../../scripts
-cd iceberg && npm ci --prefix rayfin/functions
+npm ci
+cd front_end/clients/fabric_apps && npm ci
+cd duckdb_iceberg && npm ci --prefix rayfin/functions
 npx rayfin login      # sign in to Fabric
 npx rayfin up         # build + deploy to Fabric static hosting; prints the hosting URL
 

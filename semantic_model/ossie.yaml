@@ -1,12 +1,12 @@
 # The semantic model, in Apache Ossie (https://github.com/apache/ossie, core-spec 0.3.0.dev0).
 # Measures are metrics in portable SQL where equivalent and in the DAX dialect otherwise. What
 # Ossie has no place for (a relationship's filter direction, a measure's table and format string,
-# the Direct Lake partitions, ...) is in POWER_BI nonportable_extensions: scripts/ossie_to_bim.mjs
+# the Direct Lake partitions, ...) is in POWER_BI nonportable_extensions: semantic_model/scripts/ossie_to_bim.mjs
 # writes Power BI's model.bim from this file (dax-sql/formats/ossie.js), and the page reads it the
 # same way.
 version: 0.3.0.dev0
 name: nem
-description: "Australia's National Electricity Market, over the Iceberg tables of the nem lakehouse, in Direct Lake: nothing is imported and no SQL endpoint is involved. Deployed by scripts/deploy_model.py, which writes the workspace and the lakehouse into the DirectLake expression. A quantity is one measure whatever the grain and whoever asks: the measures of fct_summary and fct_region pick the daily table or the 5-minute one themselves, by whether a time of day is asked for. Power BI and the dashboard's page (through its compiler) call the same measures."
+description: "Australia's National Electricity Market, over the Iceberg tables of the nem lakehouse, in Direct Lake: nothing is imported and no SQL endpoint is involved. Deployed by semantic_model/scripts/deploy_model.py, which writes the workspace and the lakehouse into the DirectLake expression. A quantity is one measure whatever the grain and whoever asks: the measures of fct_summary and fct_region pick the daily table or the 5-minute one themselves, by whether a time of day is asked for. Power BI and the dashboard's page (through its compiler) call the same measures."
 datasets:
   - name: dim_calendar
     source: mart.dim_calendar

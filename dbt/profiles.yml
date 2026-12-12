@@ -114,7 +114,7 @@ iceberg_as_code:
 
     # LakeSail (Rust Spark Connect, no JVM) via dbt-spark `method: session`, against the exact
     # same OneLake Iceberg REST catalog (`iceberg_catalog`) and tables (`landing`/`mart`) as
-    # dev/prod. scripts/run_sail.py starts the in-process SparkConnectServer, attaches the
+    # dev/prod. dbt/runners/run_sail.py starts the in-process SparkConnectServer, attaches the
     # OneLake catalog as default, sets spark.sql.session.timeZone = UTC and exports
     # SPARK_REMOTE so dbt-spark's SparkSession.builder.getOrCreate() picks it up.
     sail:
@@ -126,7 +126,7 @@ iceberg_as_code:
 
     # Apache Spark + Gluten/Velox via dbt-spark `method: session`, running the exact same
     # dbt/models/spark/ SQL against the exact same OneLake Iceberg catalog (`iceberg_catalog`).
-    # scripts/run_velox.py starts the local SparkSession with the Gluten/Velox bundle, attaches
+    # dbt/runners/run_velox.py starts the local SparkSession with the Gluten/Velox bundle, attaches
     # the OneLake catalog as default, signs a 1-hour OneLake SAS for Velox + hadoop-azure, and
     # invokes dbt in-process so `method: session`'s getOrCreate() picks up that live session.
     velox:
@@ -138,7 +138,7 @@ iceberg_as_code:
 
     # Polars (dbt-polars over pyiceberg REST catalog), running dbt/models/polars/ against the
     # exact same OneLake Iceberg catalog (`iceberg_catalog`) and tables (`landing`/`mart`) as
-    # DuckDB, Sail, and Velox. scripts/run_polars.py exports AZURE_STORAGE_TOKEN for Polars
+    # DuckDB, Sail, and Velox. dbt/runners/run_polars.py exports AZURE_STORAGE_TOKEN for Polars
     # SQL read_csv()/read_parquet() on abfss:// and records processed_files after each run.
     polars:
       type: polars

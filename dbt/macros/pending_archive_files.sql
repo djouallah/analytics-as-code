@@ -11,7 +11,7 @@
        was read again every run forever. The assert_all_*files_processed_* tests still
        compare the log to the fact's `file` column, so a file the fact lacks is still seen.
      - A rebuild=<table> appends a reset row (csv_filename NULL) for the model
-       (scripts/rebuild_table.py): only files processed after it count, so the refill starts
+       (catalog/rebuild_table.py): only files processed after it count, so the refill starts
        over at process_limit files per run.
      - NOT EXISTS, not NOT IN: a single NULL would turn `NOT IN` into "never true".
      - DISTINCT is load-bearing: the log is append-only and can list a file more than once,

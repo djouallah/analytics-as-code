@@ -14,19 +14,20 @@
   separate dev schema. It refuses to run without `FILES_PATH` (`dbt/dbt_project.yml`
   `on-run-start`): the archive would go to the local `/tmp` and its paths into the shared log.
 - **Run (Spark & Polars targets — Sail, Velox, Polars):**
-  `python scripts/run_sail.py run --exclude tag:powerbi` + `--select tag:powerbi` (`requirements-sail.txt`),
-  `python scripts/run_velox.py run --exclude tag:powerbi` + `--select tag:powerbi` (`requirements-velox.txt`, JDK 17),
-  or `python scripts/run_polars.py run --exclude tag:powerbi` + `--select tag:powerbi` (`requirements-polars.txt`).
+  `python dbt/runners/run_sail.py run --exclude tag:powerbi` + `--select tag:powerbi` (`dbt/requirements/sail.txt`),
+  `python dbt/runners/run_velox.py run --exclude tag:powerbi` + `--select tag:powerbi` (`dbt/requirements/velox.txt`, JDK 17),
+  or `python dbt/runners/run_polars.py run --exclude tag:powerbi` + `--select tag:powerbi` (`dbt/requirements/polars.txt`).
   Sail and Velox share `dbt/models/spark/` (`target.type == 'spark'`), Polars runs `dbt/models/polars/`
   (`target.type == 'polars'`), and DuckDB runs `dbt/models/duckdb/` (`target.type == 'duckdb'`), all
   sharing `dbt/models/_{dimensions,marts}.yml` patch files, the same `landing.processed_files` watermark,
   UTC timezone, and exact same `landing`/`mart` Iceberg tables. Ingestion (`ingestion/ingest.py`),
-  `dbt test` (`test_pipeline`), and table maintenance (`scripts/maintain.py`) stay independent so
+  `dbt test` (`test_pipeline`), and table maintenance (`catalog/maintain.py`) stay independent so
   switching engines only swaps the transformation layer.
-- **Layout:** the dbt project is `dbt/` (`dbt_project.yml`, `profiles.yml`, `models/`, `macros/`,
-  `tests/`; at the top of the repo until 2026-10-28), the front end `front_end/`, the semantic
-  model `semantic_model/`. `requirements.txt` and `requirements-sail.txt` stay at the top: the
-  scripts and Fabric notebook install them too.
+- **Layout:** `ingestion/` (engine-neutral AEMO download), `dbt/` (`dbt_project.yml`, `profiles.yml`,
+  `models/`, `macros/`, `tests/`, `runners/`, `requirements/`), `catalog/` (Iceberg maintenance,
+  rebuild & probes), `fabric/` (`deploy.py` and `items/`), `semantic_model/` (`ossie.yaml` and
+  Power BI `scripts/`), and `front_end/` (`shared/`, `clients/`, `build/`, `parity/`). Shared Node
+  deps (`dax-sql`, `yaml`) live in root `package.json`.
 - **Schemas:** `mart` (the dimensions and the tables the semantic model reads) / `landing`
   (the raw facts, staging)
 - **Keep the source as raw as possible; transform in the next layer.** A source table holds
@@ -149,7 +150,7 @@ Four deliberate local differences, all of which must survive a port:
    macros.
 5. **Maintenance:** in Fabric, the second activity of `run_pipeline`: after the 21:00 UTC
    load (or any run with the pipeline parameter `maintain=true`), the notebook `run` with
-   `command=maintain` runs `scripts/maintain.py` on DuckDB, with the `iceberg` extension from
+   `command=maintain` runs `catalog/maintain.py` on DuckDB, with the `iceberg` extension from
    `core_nightly` (duckdb-iceberg main built for the installed DuckDB; the release's expiry
    only drops snapshots from the metadata). The deploy uploads it with the dbt project. One
    table at a time, every table of the `landing` and `mart` namespaces:
@@ -236,38 +237,38 @@ transport fails the OneLake TLS handshake).
 **The layout says who reads the model:** `semantic_model/` at the top of the repo is the one
 semantic model, and `front_end/` (`dashboard/` until 2026-10-28) holds its one client, the page,
 and the hosts that run it.
-**The page is written once, `front_end/page/`**, and a host adds only how it reaches the
-data, its `storage/data.js` (staged over the page, `scripts/stage_pages.mjs`):
-- `front_end/github/`: GitHub Pages, DuckDB-WASM over the `.duckdb` copies of the tables
-  (`data.js`, `history.js`, `views.js`, staged into the page's `storage/`).
-- `front_end/fabric_app/`: the Fabric apps (Rayfin), one per engine. `iceberg/` is
+**The page is written once, `front_end/shared/`**, and a host adds only how it reaches the
+data, its `storage/data.js` (staged over the page, `front_end/build/stage_pages.mjs`):
+- `front_end/clients/github_pages_duckdb/`: GitHub Pages, DuckDB-WASM over the `.duckdb` copies of the tables
+  (`storage/{data.js,history.js,views.js}`, staged into the page's `storage/`, plus `scripts/` for export & deploy).
+- `front_end/clients/fabric_apps/`: the Fabric apps (Rayfin), one per engine. `duckdb_iceberg/` is
   DuckDB-WASM over the Iceberg catalog (see "The Fabric app on the Iceberg catalog").
-  `vertipaq/` is the deployed model as the engine, installed by `deploy_fabric.yml` (see
-  "The whole stack in one workspace"). What the two share is in `front_end/fabric_app/`:
+  `powerbi_vertipaq/` is the deployed model as the engine, installed by `deploy_fabric.yml` (see
+  "The whole stack in one workspace"). What the two share is in `front_end/clients/fabric_apps/`:
   `common/` (`build.mjs` and the Fabric sign-in, `site/storage/auth.js`), `package.json`
   (the Rayfin CLI, one `npm ci` for both, `npx rayfin` run in an app's folder) and
   `.gitignore`. What Rayfin wants in each project stays there: `rayfin/rayfin.yml`,
-  `rayfin/tsconfig.json`, `rayfin/data/schema.ts`, and `iceberg/`'s function.
-**`front_end/page/` is one page and two ways of asking:** the page itself
+  `rayfin/tsconfig.json`, `rayfin/data/schema.ts`, and `duckdb_iceberg/`'s function.
+**`front_end/shared/` is one page and two ways of asking:** the page itself
 (`index.html`, `frontend/` draw.js, logs.js, perflog.js, `storage/queue.js`, `dag/`, and
-`semantic/query.js`, which both ask through), `dax/` (`frontend/queries.js`: each query an
-object of the model's fields) and `sql/` (`frontend/queries.js`: each query a SELECT over the
+`semantic/query.js`, which both ask through), `queries/dax/` (`frontend/queries.js`: each query an
+object of the model's fields) and `queries/sql/` (`frontend/queries.js`: each query a SELECT over the
 model in dax-sql's SQL, `... AGG("measure") ... FROM model`). The compiler builds the same
 plan from either, as Spark's SQL and DataFrames build one logical plan: the same measures,
 the same rows. No figure is written in SQL by hand any more (until 2026-10-13 the SQL page
 was hand-written SQL over the views, and fell behind every rule the compiler learned). A page
-is `page/` with one of the two copied over it, then a host's data source, and the model and the
-compiler next to `semantic/query.js` (`scripts/stage_pages.mjs`, `stagePage`). The DAX page is served at the
+is `shared/` with one of the two copied over it, then a host's data source, and the model and the
+compiler next to `semantic/query.js` (`front_end/build/stage_pages.mjs`, `stagePage`). The DAX page is served at the
 site's root, the default, the SQL page at `sql/`, which reads the site's `data/` (`connect`
 in its `queries.js` passes `base: '../'` to `data.js`'s `init`). The SQL page is held to the
-DAX page (`scripts/parity/sql_page.mjs`, below). Below, "the page" is the DAX page unless
+DAX page (`front_end/parity/sql_page.mjs`, below). Below, "the page" is the DAX page unless
 said.
 **The GitHub page is the critical one: it is public and must never break.** The Fabric apps
 are internal: they should not break either, but it is not the end of the world
 if one does. So a change that touches what they share (the model, the `mart` tables, the
 page's files) is checked on the public page first and goes out only when that check is
 clean, and where the clients pull apart the public page wins.
-The page has the layers of a BI stack, each in its own place under `front_end/page/` (the
+The page has the layers of a BI stack, each in its own place under `front_end/shared/` (the
 table of what stands in each place in a real product is in `doc/ARCHITECTURE.md`), and two
 hosts that run it on DuckDB-WASM: GitHub Pages and a Fabric app. Everything is the same file
 on both except `storage/data.js`.
@@ -277,7 +278,7 @@ on both except `storage/data.js`.
 - semantic model: `semantic_model/ossie.yaml` (at the top of the repo), an Apache Ossie model
   whose measures are DAX
 - query: `semantic/query.js`, the page's queries to DAX (`toDax`)
-- compiler: `dax-sql` (published on npm, pinned in `scripts/package.json`; staged as `semantic/dax-sql/{src,formats}`), the DAX to SQL
+- compiler: `dax-sql` (published on npm, pinned in root `package.json`; staged as `semantic/dax-sql/{src,formats}`), the DAX to SQL
 - engine: DuckDB-WASM
 - storage: `storage/data.js`, `storage/history.js`, `storage/views.js` (a view per table)
 - and the Logs tab, `frontend/`
@@ -299,8 +300,8 @@ query, and nothing it assumes of the data that the model does not declare
 general rewrite, checked by its own tests and by the page's (below), never a case for a
 query. **It is its own repo, [djouallah/dax-sql](https://github.com/djouallah/dax-sql)**
 (MIT, N.S. Devaraj and the owner), whose contract is a model and a DAX query in, SQL out:
-writing the DAX stays here. This repo pins the published npm package in `scripts/package.json`
-(`npm ci --prefix scripts`; `compiler_ab.mjs` and `--since` worktrees install their own commit's
+writing the DAX stays here. This repo pins the published npm package in root `package.json`
+(`npm ci`; `compiler_ab.mjs` and `--since` worktrees install their own commit's
 pin, or init the legacy submodule for older commits). A change to the compiler is made, tested
 and published there, and reaches the page when the pin moves here, in a commit of its own:
 `compiler_ab.mjs` then compares the two pins, as it compares any two commits. Which table a measure reads is the model's rule, which DAX answers from the query;
@@ -336,11 +337,11 @@ of what is shown is `[Generation share]`; a change against the days before is a
 model or the compiler cannot say something, the model gets the measure or the column, or the
 compiler the case, never the page the formula. What numbers the page does handle is how it
 draws (an axis cut at a percentile, a bubble's size, a layout, a number written as text,
-which row is the largest), and all of it is in `front_end/page/frontend/draw.js`.
+which row is the largest), and all of it is in `front_end/shared/frontend/draw.js`.
 So the page shows no figure that is not a measure: no Flows events under the clock (a jump
 of a link or a price between two intervals), no "how long a link has had no flow", and no
 share on the hero's "Other" (the share of several fuels together is no measure).
-**`scripts/parity/page_lint.mjs` enforces it** (`build.yml`, on every push): no `+ - * / %`
+**`front_end/parity/page_lint.mjs` enforces it** (`build.yml`, on every push): no `+ - * / %`
 on numbers, no `+= -=`, no `.reduce()` in the script of `index.html` or in either page's
 `queries.js` (the SQL page's are measures named in its SELECTs); it
 does not read `draw.js`, which a review reads instead. The rows the page uses as they are
@@ -405,16 +406,16 @@ go through, takes a query object or a SELECT over the model and nothing else, so
 the views cannot come back into the pages; `query()` and `analyze()` refuse DAX text. Don't
 make the box accept DAX. Its CSV is the rows of its SQL (`draw.js`'s `writeCsv`).
 
-**The compiler is checked against the model:** `scripts/parity/page_queries.mjs`
+**The compiler is checked against the model:** `front_end/parity/page_queries.mjs`
 calls every member of `queries.js` the way `index.html` does, over 12 page states, and runs
-each query's SQL on the deployed `.duckdb` files; `scripts/parity_model.py` asks the deployed
+each query's SQL on the deployed `.duckdb` files; `semantic_model/scripts/parity_model.py` asks the deployed
 model the same DAX and compares the rows (to a cent, or a part in a million: VertiPaq's
 fixed decimal). `deploy_model.yml` runs it after `check_model.py` **only when dispatched with
 `parity=true`**: the queries cost the capacity's CU. A new query of the page is in it once
 `asked()` there calls it. From a laptop it runs over REST with a user token
 (`POWERBI_TOKEN`, `WS_ID`), which answers at most 100,000 rows. The states and `asked()` are
-`scripts/parity/page_states.mjs`. **The SQL page is held to this one**
-(`scripts/parity/sql_page.mjs`, the step after in `deploy_model.yml`): every member of the
+`front_end/parity/page_states.mjs`. **The SQL page is held to this one**
+(`front_end/parity/sql_page.mjs`, the step after in `deploy_model.yml`): every member of the
 SQL page's `queries.js`, in the same states, against the DAX page's over the same files, the
 same rows (matched on the columns that are not figures, to a part in a million) in the order
 its `orderBy` asks. Both compile through the same model, so a difference is a SELECT that
@@ -446,16 +447,16 @@ How the check runs:
 
 `index.html` is the one file at the top of the staged page: it is the site's URL, and `data.js`
 finds `data/` from the page's URL. **The repo tree is not the served tree**: a page is staged
-(`scripts/stage_pages.mjs`: `page/`, the variant over it, the host's data source, and for the DAX page
+(`front_end/build/stage_pages.mjs`: `shared/`, the variant over it, the host's data source, and for the DAX page
 `semantic_model/ossie.yaml`, as `semantic/ossie.json`, next to the compiler and its readers from
-`scripts/node_modules/dax-sql` as `semantic/dax-sql/{src,formats}`), and everything that serves
+root `node_modules/dax-sql` as `semantic/dax-sql/{src,formats}`), and everything that serves
 or imports the page stages it first: the site (`build.yml`, `import_data.yml`), the Fabric
 app's build, the parity scripts. To serve it from a laptop, stage the site into a folder
-(`node scripts/stage_pages.mjs <dir> <build>`) and put a copy of `data/` next to it. A relative
+(`node front_end/build/stage_pages.mjs <dir> <build>`) and put a copy of `data/` next to it. A relative
 import is of the staged tree (`semantic/query.js` imports `./dax-sql/src/index.js` and
-`./dax-sql/formats/ossie.js`, which `stagePage` copies there from `scripts/node_modules/dax-sql`).
-- `front_end/page/index.html` is the page: the charts, which draw what
-  `front_end/page/dax/frontend/queries.js` asks: every query the charts send, by tab and chart
+`./dax-sql/formats/ossie.js`, which `stagePage` copies there from root `node_modules/dax-sql`).
+- `front_end/shared/index.html` is the page: the charts, which draw what
+  `front_end/shared/queries/dax/frontend/queries.js` asks: every query the charts send, by tab and chart
   (`createQueries(page)`, over the page's state passed in as functions; the renderers only
   call it). The queries name the model's tables, columns and measures (`fct_summary.mw`,
   `dim_duid.FuelSourceDescriptor`, `Capture price`). **The page joins nothing** and names no
@@ -491,11 +492,11 @@ import is of the staged tree (`semantic/query.js` imports `./dax-sql/src/index.j
   Ossie for a property) and `relyOnReferentialIntegrity`, a measure's `table` and `formatString`,
   the Direct Lake partitions, `compatibilityLevel` 1604. dax-sql's reader (`dax-sql/formats/ossie.js`)
   turns it into the TMSL it stands for, and that TMSL is what Power BI runs:
-  `scripts/ossie_to_bim.mjs` writes the `model.bim`, at deploy only (the repo holds none).
+  `semantic_model/scripts/ossie_to_bim.mjs` writes the `model.bim`, at deploy only (the repo holds none).
   Nothing in it is written for DuckDB. The browser reads no YAML: staging writes it as
-  `semantic/ossie.json`. Reading it needs `dax-sql` and `yaml` (`npm ci --prefix scripts`).
+  `semantic/ossie.json`. Reading it needs `dax-sql` and `yaml` (`npm ci` at repo root).
   `repo.test.mjs` checks it reads back as itself.
-- `front_end/github/views.js` (`withViews(data)`, which every `data.js`
+- `front_end/clients/github_pages_duckdb/storage/views.js` (`withViews(data)`, which every `data.js`
   returns itself wrapped in) is the tables as views: a view `v_<table>` per table attached,
   over the files (the table whole in `dim` or `agg`, or split by date over `today` and the
   half-years: `today` has the days it holds, cut at a literal date; the files are stacked by
@@ -505,7 +506,7 @@ import is of the staged tree (`semantic/query.js` imports `./dax-sql/src/index.j
   `views`, `has` and `needs` to the data source: `needs(sql)` says what a SQL
   query reads; `ensureHistory` attaches nothing for a range that starts inside the days
   `today` holds, so the default view fetches no history.
-- `front_end/page/semantic/query.js` (`createModel(dataSource)`: the data source's
+- `front_end/shared/semantic/query.js` (`createModel(dataSource)`: the data source's
   members, `toDax`, `toSQL` and `analyze`): `toDax(query)` writes the DAX page's query as
   DAX, checking each column and measure against the model; a SELECT over the model (the SQL
   page's) dax-sql reads itself, into the same syntax tree; `toSQL(dax)` is `dax-sql`'s compile of it
@@ -518,14 +519,14 @@ import is of the staged tree (`semantic/query.js` imports `./dax-sql/src/index.j
   `data.js` open duckdb-wasm with `query: { castBigIntToDouble, castDecimalToDouble }`, so a
   BIGINT, HUGEINT or DECIMAL is a number, not a BigInt or an unscaled integer) and the page's
   reader (`fetchRows` in `index.html`: a DATE as `YYYY-MM-DD`, a TIMESTAMP as
-  `YYYY-MM-DD HH:MM:SS`). The Node harness of `scripts/parity` reads results the same way
+  `YYYY-MM-DD HH:MM:SS`). The Node harness of `front_end/parity` reads results the same way
   (`page_states.mjs`'s `run`). Until 2026-10-28 the compiler cast the output for the browser,
   and the Explore box had a second instance without the casts, so the same SELECT compiled to
   two SQL texts (and missed the result cache); 653 queries in 15 states gave the same rows
   after the change, and the engine the same time. How dax-sql writes its SQL (fused scans, a subquery read once,
   decorrelation across a relationship that filters both ways) is in its DESIGN.md.
   Checked, offline, on every push (`build.yml`): the compiler on this model
-  (`scripts/parity/repo.test.mjs`: every measure in five filter contexts, every query of
+  (`front_end/parity/repo.test.mjs`: every measure in five filter contexts, every query of
   the page, and the SQL page's against the DAX page's, on made-up data; dax-sql's own tests
   run in its repo);
   `sql_page.mjs`, the SQL page against the DAX page on the deployed files (the deploy waits
@@ -539,25 +540,25 @@ import is of the staged tree (`semantic/query.js` imports `./dax-sql/src/index.j
   `mart_manifest.json` listing the half-years; they are downloaded whole into OPFS, and the
   history is the half-year files (`p2026_h1`, ...), the ones a range needs. The other DuckDB
   host, the Fabric app on the Iceberg catalog, has a `data.js` of its own with the same
-  members (`front_end/fabric_app/iceberg/site/storage/data.js`, below).
+  members (`front_end/clients/fabric_apps/duckdb_iceberg/site/storage/data.js`, below).
   The history is never read in place over HTTP: duckdb-wasm reads a remote file one block
   at a time, three round trips each, and a remote host answers one in ~700 ms whatever its
   size. The page sets the session to Brisbane time, on purpose (`createDataSource`'s
   `timeZone`, which every DuckDB `data.js` applies): the tables carry `date` and `time`, no
   TIMESTAMPTZ, and the only thing the zone decides is that `CURRENT_DATE` is the NEM's day.
-- `front_end/github/history.js` is GitHub Pages' about the half-year history
+- `front_end/clients/github_pages_duckdb/storage/history.js` is GitHub Pages' about the half-year history
   files: `periodsForRange` (which ones a date range needs) and `attachCached` (ATTACH from
   OPFS in place, into memory if a second tab holds the file).
-- `front_end/page/storage/queue.js` is how both DuckDB `data.js` send queries: one
+- `front_end/shared/storage/queue.js` is how both DuckDB `data.js` send queries: one
   queue for all of a host's engines (`engineQueue`; GitHub Pages has one, `serialQueue`, the
   Iceberg app a pool), a free engine taking the next job, the hero's `early`, the KPI deltas
   `later`, and a query whose render a newer one replaced dropped unrun when its turn comes
   (`runQuery` in `index.html` says which render a query is for; Explore's are never dropped).
-- `front_end/page/storage/results.js` keeps a query's result in the browser across visits
+- `front_end/shared/storage/results.js` keeps a query's result in the browser across visits
   (IndexedDB, Arrow IPC), under a key of the SQL and what the host says versions the data it
   reads. Only the Iceberg app uses it (below): on GitHub Pages a key would need the version
   of each file a view reads.
-- `front_end/page/frontend/perflog.js` and `front_end/page/frontend/logs.js`
+- `front_end/shared/frontend/perflog.js` and `front_end/shared/frontend/logs.js`
   are the Logs tab, on both hosts: a table of what this session fetched, attached and ran,
   with timings, and the build stamp. This session only: it lives in the page's memory,
   nothing is stored, written to a file or uploaded, and the Copy button is the one way out.
@@ -583,7 +584,7 @@ rather than round them:
   `[data-theme="light"]`, set by the `<head>` script before first paint: the stored choice,
   else the system's). Colour is for the data and for status, and status comes with an arrow
   or a label. The CSS stays inline: a separate file next to `index.html` would need both
-  deploy copy lists (`build.yml`, `front_end/fabric_app/common/build.mjs`).
+  deploy copy lists (`build.yml`, `front_end/clients/fabric_apps/common/build.mjs`).
 - `chartTheme()` builds one ECharts theme per scheme from those tokens (font, label size,
   tooltip, legend, zoom slider, colour scale) and `plot()` is every chart's plot area, with
   measured axis labels. A chart sets no margin, font or tooltip style of its own.
@@ -618,29 +619,29 @@ difference of some 10 ms on one query is not worth chasing: on a second run as m
 other way.
 
 ## Dashboard deploy
-`build.yml` (the pages, staged by `scripts/stage_pages.mjs`: the DAX page at the root with its
+`build.yml` (the pages, staged by `front_end/build/stage_pages.mjs`: the DAX page at the root with its
 `frontend/`, `semantic/` and `storage/` folders, the SQL page at `sql/` with its own, the dbt
 docs) and
 `import_data.yml` (the .duckdb files; with `with_page`, the same staging)
-publish into `NemTracker/nemtracker.github.io` with `scripts/deploy_pages.sh`: a blobless
+publish into `NemTracker/nemtracker.github.io` with `front_end/clients/github_pages_duckdb/scripts/deploy_pages.sh`: a blobless
 depth-1 clone, the published paths added with `-f` (so the deploy repo's `.gitignore` can't
 skip a file), push retried on a race. It only adds and replaces: a file leaves the site by
 hand, in the deploy repo.
-**Every build stamps its files** (`scripts/stamp_build.mjs`, run by `build.yml` and by
-`front_end/fabric_app/common/build.mjs`): `__BUILD__` becomes the build, and every relative
+**Every build stamps its files** (`front_end/build/stamp_build.mjs`, run by `build.yml` and by
+`front_end/clients/fabric_apps/common/build.mjs`): `__BUILD__` becomes the build, and every relative
 import gets `?v=<build>`. Pages serves the files with `max-age=600`, so without it a browser
 would run the new page with its cached old modules for up to 10 minutes after a deploy. A
 harness that imports a module itself from a stamped copy has to add the same `?v=`, or it
 gets a second instance of it.
 **The files are a copy of the `mart` tables, with no rule of their own**
-(`scripts/cache_catalog.py`: `SELECT *` per table, into `mart_dim`, `mart_agg`, `mart_today`
+(`front_end/clients/github_pages_duckdb/scripts/cache_catalog.py`: `SELECT *` per table, into `mart_dim`, `mart_agg`, `mart_today`
 and `mart_<YYYY>_h<N>`). Every run copies the newest 14 days; the daily run also copies the
 dimensions, the aggregates whole, and the latest two half-years: older half-year files stay
 as deployed. Dispatch `import_data.yml` with `all_periods=true` after a backfill that
 touched older data. The manifest of half-year files is built last, from the files actually
 in the deploy repo; an empty listing fails the step instead of publishing an empty manifest.
 `squash_deploy_repo.yml` (weekly, Sunday 17:00 UTC, also dispatchable) replaces the deploy
-repo's history with one commit of its current tree (`scripts/squash_deploy_repo.sh`,
+repo's history with one commit of its current tree (`front_end/clients/github_pages_duckdb/scripts/squash_deploy_repo.sh`,
 force-with-lease): `mart_today.duckdb` is redeployed every hour, and the kept copies would
 otherwise grow the repo by gigabytes a week. The site is unchanged; GitHub reclaims the
 space on its own schedule.
@@ -649,7 +650,7 @@ the whole site near 1 GB (GitHub Pages' limit): the copy is about 880 MB. That i
 `fct_summary` is written by date, time, price, DUID: its price is the region's, so in that
 order the column is runs and costs nothing; in key order the files are 60% larger.
 
-**The Fabric app on the Iceberg catalog is `front_end/fabric_app/iceberg/`**, a Rayfin
+**The Fabric app on the Iceberg catalog is `front_end/clients/fabric_apps/duckdb_iceberg/`**, a Rayfin
 project: static hosting, Fabric sign-in, and one function, `openCatalog`
 (`rayfin/functions`). Its inputs are the semantic model and a OneLake Iceberg catalog, nothing
 else: no import, no file written for it.
@@ -802,15 +803,15 @@ else: no import, no file written for it.
   the browser cache starts over; the OPFS store and the snapshot records do not.
 - What is stored between visits: the block store (OPFS), the snapshot records and the
   function's answer (`localStorage`). Nothing that can write, and no token.
-`front_end/fabric_app/common/build.mjs` assembles a project's `dist/`: the DAX page staged
-(`stagePage('dax')`: `page/`, `dax/` and the model, `semantic_model/ossie.yaml` as
-`ossie.json`; it needs `npm ci --prefix scripts` first) and the dbt docs, with
-`fabric_app/common/site/` (`storage/auth.js`) and then the project's own `site/` copied over
+`front_end/clients/fabric_apps/common/build.mjs` assembles a project's `dist/`: the DAX page staged
+(`stagePage('dax')`: `shared/`, `queries/dax/` and the model, `semantic_model/ossie.yaml` as
+`ossie.json`; it needs `npm ci` at repo root first) and the dbt docs, with
+`fabric_apps/common/site/` (`storage/auth.js`) and then the project's own `site/` copied over
 them (here `storage/` `data.js`, `catalog.js`, `snapshots.js`, `prefetch.js`,
 `blockcache.js`), and `?v=<build>` added to every
 relative import; `query.js` passes its own on to `ossie.json`. Then every module `index.html`
 loads (its static imports, followed through the files: relative and `https://` ones) is named
-in its `<head>` as a `modulepreload` (`preloadModules` in `scripts/stamp_build.mjs`, which the
+in its `<head>` as a `modulepreload` (`preloadModules` in `front_end/build/stamp_build.mjs`, which the
 Pages build runs on both its pages too), so the browser fetches them all at once with the
 HTML: the Fabric host answers each request in ~0.7 s whatever its size, and without it the ~37
 modules came in six rounds, 2.0 s to 7.65 s after navigation (2026-10-28). The project is the
@@ -822,12 +823,13 @@ item reading that workspace's lakehouse `nem`: fabriccat's `conformance-oracle` 
 tenant, Australia Southeast, the full data; since 2026-10-27). `.deployments.json` keeps both, `active` the last
 deployed: `--workspace-id` picks the other.
 ```
-cd front_end/fabric_app && npm ci && npm ci --prefix ../../scripts
-cd iceberg && npm ci --prefix rayfin/functions
+npm ci
+cd front_end/clients/fabric_apps && npm ci
+cd duckdb_iceberg && npm ci --prefix rayfin/functions
 export RAYFIN_TOKEN=$(az account get-access-token --tenant <fabriccat> --resource https://api.fabric.microsoft.com --query accessToken -o tsv)
 npx rayfin up --yes --output json
 ```
-`front_end/fabric_app/iceberg/rayfin/.deployments.json` (untracked) records the item, and
+`front_end/clients/fabric_apps/duckdb_iceberg/rayfin/.deployments.json` (untracked) records the item, and
 its URL is in `rayfin/rayfin.yml` (`allowedRedirectUris`; the deploy adds it). On a machine
 without that record, add `--workspace-id <workspace>`. A new item needs its catalog once,
 then the function deployed again (`npx rayfin up functions deploy`):
@@ -842,7 +844,7 @@ is why the laptop and CI cannot share an item: a deploy to someone else's fails 
 `fabric_app_iceberg`): Fabric answers 500 ("An internal error occurred.") to every function
 call on an item owned by a service principal, before the function runs (microsoft/rayfin#89,
 open, with this repo's case in its comments). The CI deploy needs:
-- `front_end/fabric_app/iceberg/rayfin/functions/host.json` is committed: the deploy refuses
+- `front_end/clients/fabric_apps/duckdb_iceberg/rayfin/functions/host.json` is committed: the deploy refuses
   without it, and the Rayfin scaffold's `.gitignore` leaves it out.
 - The lock files resolve from `registry.npmjs.org`: generated on a laptop they name a
   private feed the runner cannot read.
@@ -873,11 +875,11 @@ workspace, `TEST_WS_ID`; and a tick per part, all on by
 default: `data`, `semantic_model`, `ossie`, `fabric_app_vertipaq`,
 `fabric_app_iceberg`; and `test` and `schedule`, off by default) installs the project into one
 Fabric workspace. On `power` that is the production load (since 2026-11-24, in place of
-`process_data.yml`'s schedule): a change to `dbt/` or `requirements.txt` reaches it only by a
+`process_data.yml`'s schedule): a change to `dbt/` reaches it only by a
 dispatch with `data`, which uploads HEAD's project and runs it once. Elsewhere it is an
 independent copy: the mechanism of the sibling
-`fabric-medallion-dbt` (`.github/scripts/deploy.py`), ported. `scripts/deploy_fabric.py`:
-- publishes `fabric_items/` with fabric-cicd: the lakehouse `nem` (schema-enabled), the
+`fabric-medallion-dbt` (`.github/scripts/deploy.py`), ported. `fabric/deploy.py`:
+- publishes `fabric/items/` with fabric-cicd: the lakehouse `nem` (schema-enabled), the
   Python notebook `run` (default size, 2 vCores) and the pipelines that call it,
   `run_pipeline` (`command=run`, activity timeout 1:30, process_data.yml's 90 minutes) and
   then, at 21:00 UTC or with `maintain=true`, `command=maintain` (1:30), and
@@ -902,14 +904,14 @@ independent copy: the mechanism of the sibling
   pipeline fails (the notebook's output stays in Fabric). nemweb answers 403 to most
   downloads from Fabric (2026-10-14), so such a lakehouse holds little data; a fact with no
   file is created empty, and the MMSDM dimensions build without their files.
-Then the workflow deploys `front_end/fabric_app/vertipaq/` (item `vertipaq`), its connector
-naming the model `nem` of the same workspace, and `front_end/fabric_app/iceberg/` (item
+Then the workflow deploys `front_end/clients/fabric_apps/powerbi_vertipaq/` (item `vertipaq`), its connector
+naming the model `nem` of the same workspace, and `front_end/clients/fabric_apps/duckdb_iceberg/` (item
 `iceberg`, CI's own: the laptop's refuses another owner), its `CATALOG_URL` the same
 workspace's lakehouse `nem`, which fails until microsoft/rayfin#89 is fixed. The workspace must exist, on a capacity in a
 region with Fabric apps (preview); the login is the repo's Entra app of that tenant
 (`AZURE_*` or `LAKE_*`), any other tenant fails at the first step.
 The notebook does what `process_data.yml` did: the same env contract (from `notebookutils`:
-the workspace, the lakehouse's id, a storage token), `pip install -r requirements.txt`, and
+the workspace, the lakehouse's id, a storage token), `pip install -r dbt/requirements/duckdb.txt`, and
 the same two `dbt run --target prod`; or `dbt test`. No `rebuild`, maintenance or `.duckdb`
 import there: those stay on GitHub. No GitHub token either: the backfill listings and the
 DUID registration list go anonymous (they are opportunistic, a refused call skips them).
@@ -942,7 +944,7 @@ that have left the list are not counted.
 ## The semantic model, for Power BI and for the dashboard
 The core of the project is the Iceberg catalog and a semantic model. Its clients are the two
 DuckDB-WASM hosts above and Power BI in Direct Lake. The dashboard reads the `mart` tables
-through this model, and `scripts/cache_catalog.py` is the import, a plain copy. The raw facts
+through this model, and `front_end/clients/github_pages_duckdb/scripts/cache_catalog.py` is the import, a plain copy. The raw facts
 in `landing` are what these tables are built from.
 - **The tables** are dbt models in schema `mart`, tagged `powerbi`: `fct_summary`,
   `fct_region`, `fct_interconnector`, `fct_curtailment`, `fct_curtailment_region`,
@@ -968,7 +970,7 @@ in `landing` are what these tables are built from.
   two facts at query time is too slow; rooftop's source is its own table, kept as published;
   a value that is held, carried forward or interpolated is never stored in a source table
   (a derived reporting table may hold it); the logic is measures.
-- `semantic_model/` holds the model, `ossie.yaml`, and nothing else. The Fabric item is the
+- `semantic_model/` holds the model (`ossie.yaml`) and its Power BI `scripts/`. The Fabric item is the
   deploy's business: `deploy_model.py` writes it into a temporary `semantic_model/`: `model.bim` (`ossie_to_bim.mjs`), `definition.pbism`,
   and `.platform`, named after the YAML's `name` (`nem`, what `check_model.py`,
   `parity_model.py` and the workflows look the model up by) with a fixed logicalId. The model
@@ -1025,9 +1027,9 @@ in `landing` are what these tables are built from.
 - `deploy_model.yml` (dispatch only) publishes the model into a workspace,
   by default the test one (`tenant_id`/`workspace_id` empty: fabriccat's
   `conformance-oracle`, repository variable `TEST_WS_ID`; tests never spend `power`'s
-  capacity), on that workspace's lakehouse `nem`, with `scripts/deploy_model.py`
+  capacity), on that workspace's lakehouse `nem`, with `semantic_model/scripts/deploy_model.py`
   (fabric-cicd, not duckrun) and runs
-  `scripts/check_model.py`: a refresh, then a row count per table and each measure per day
+  `semantic_model/scripts/check_model.py`: a refresh, then a row count per table and each measure per day
   for the newest week (the measures of the tables by month per month: a date does not
   filter those tables); with
   `parity=true`, the parity checks above. A table or a column the model names has to exist
@@ -1081,7 +1083,7 @@ move to.
 
 `dim_duid`'s merge updates a unit whose attributes changed (region/fuel/geo) in place.
 **Rebuilding a table = dispatch `process_data.yml` with `rebuild=<table>`**: it runs
-`scripts/rebuild_table.py` (DROP, names checked against `scripts/iceberg_tables.py`) and the
+`catalog/rebuild_table.py` (DROP, names checked against `catalog/iceberg_tables.py`) and the
 dbt run that follows recreates the table with a plain CTAS, refilling at `process_limit`
 files per run (for a landing fact the script also appends the reset row to
 `processed_files`, which is what makes its files pending again; a mart table refills from
@@ -1101,7 +1103,7 @@ never been probed either.
   is 10h early; the `DATE`/`YEAR` columns next to it are cast from the string and are right.
   `dbt/profiles.yml` sets `TimeZone: UTC` on every target, so a run from any machine writes the
   same values. Every reader of the Iceberg tables must run with `TimeZone = 'UTC'` too (as
-  `scripts/cache_catalog.py` does) — a Brisbane session shifts every date and time by +10h.
+  `front_end/clients/github_pages_duckdb/scripts/cache_catalog.py` does) — a Brisbane session shifts every date and time by +10h.
   The browser is not such a reader: the exported files hold `date` and `time`, and `data.js`
   runs in Brisbane time for `CURRENT_DATE` alone. Fixing it at the writer would change the
   column's values and mean rebuilding all seven facts.
@@ -1148,7 +1150,7 @@ the Python duckdb that touches the catalog is `>=2.0.0`, the newest stable relea
 takes no pre-release on its own). Not pinned: the GitHub actions (by major tag), the runner
 image, and the packages those pins pull in.
 - **The Fabric notebook `run`, `process_data.yml`, `build.yml` and `import_data.yml`'s read venv
-  take `duckdb>=2.0.0`** (dbt via `requirements.txt`, which pins `dbt-core`/`dbt-duckdb`
+  take `duckdb>=2.0.0`** (dbt via `dbt/requirements/duckdb.txt`, which pins `dbt-core`/`dbt-duckdb`
   exactly — the insert-only merges lean on adapter internals, and
   `dbt/macros/nothing_to_do.sql` is a copy of dbt-duckdb's incremental materialization). 2.0
   is the floor (2026-10-21; until then the pin was the pre-release `2.0.0.dev2610161340`):
@@ -1158,7 +1160,7 @@ image, and the packages those pins pull in.
   The `iceberg` extension's binary is keyed to the duckdb build, in a folder per version, so
   the extension follows duckdb.
 - **The table maintenance takes the `iceberg` extension from `core_nightly`**
-  (`scripts/maintain.py`, `FORCE INSTALL iceberg FROM core_nightly`): duckdb-iceberg main
+  (`catalog/maintain.py`, `FORCE INSTALL iceberg FROM core_nightly`): duckdb-iceberg main
   built for the installed duckdb, DuckDB's official extension channel. Its expiry deletes the
   files it frees; the release's does not yet. dbt's runs keep the release's extension.
 - **`import_data.yml`'s write venv stays on the 1.5 line (`duckdb==1.5.6`)** for now: it
@@ -1170,7 +1172,7 @@ image, and the packages those pins pull in.
   (DuckDB 2.0.1, `next` dist-tag on npm), a dev build
   because nothing stable has shipped since 1.33.0. Don't take npm's `latest` tag: it points
   at `1.33.1-dev57.0`, which the DuckDB blog says breaks OPFS. The dev build lets
-  `attachCached` (`front_end/github/history.js`) read the OPFS-cached files in place
+  `attachCached` (`front_end/clients/github_pages_duckdb/storage/history.js`) read the OPFS-cached files in place
   (`registerFileHandle` + `BROWSER_FSACCESS`) instead of copying each one into the WASM heap.
   Register the plain filename, not `opfs://`: an `opfs://` ATTACH also opens `<file>.wal`,
   which is never registered, so the ATTACH fails. The handle is exclusive, so a second tab

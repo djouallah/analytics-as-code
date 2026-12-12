@@ -1,7 +1,7 @@
 name: Squash Deploy Repo
 
 # Weekly: replace NemTracker/nemtracker.github.io's history with one commit of its current
-# tree (scripts/squash_deploy_repo.sh). The site is unchanged; the ~0.5 GB/day of superseded
+# tree (front_end/clients/github_pages_duckdb/scripts/squash_deploy_repo.sh). The site is unchanged; the ~0.5 GB/day of superseded
 # .duckdb versions stop piling up. Force-pushes the deploy repo by design.
 on:
   schedule:
@@ -27,4 +27,4 @@ jobs:
       - name: Squash deploy repo history
         env:
           NEMTRACKER_TOKEN: ${{ secrets.NEMTRACKER_TOKEN }}
-        run: bash scripts/squash_deploy_repo.sh
+        run: bash front_end/clients/github_pages_duckdb/scripts/squash_deploy_repo.sh

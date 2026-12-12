@@ -29,7 +29,7 @@ permissions:
 
 jobs:
   compiler:
-    # The compiler (dax-sql, from scripts/package.json; its own tests run in djouallah/dax-sql) on this
+    # The compiler (dax-sql, from root package.json; its own tests run in djouallah/dax-sql) on this
     # model: every measure in five filter contexts, and every query of the page through the
     # page's compiler, on made-up data in an in-memory DuckDB (no catalog, no capacity).
     runs-on: ubuntu-latest
@@ -40,9 +40,9 @@ jobs:
           node-version: "24"
           cache: npm
           cache-dependency-path: |
-            scripts/package-lock.json
-            scripts/parity/package-lock.json
-      - run: npm ci --prefix scripts --no-audit --no-fund && cd scripts/parity && npm ci --no-audit --no-fund && node --test repo.test.mjs
+            package-lock.json
+            front_end/parity/package-lock.json
+      - run: npm ci --no-audit --no-fund && cd front_end/parity && npm ci --no-audit --no-fund && node --test repo.test.mjs
 
   page:
     # The page's queries over the files the dashboard has deployed (GitHub Pages; no catalog,
@@ -58,16 +58,16 @@ jobs:
           node-version: "24"
           cache: npm
           cache-dependency-path: |
-            scripts/package-lock.json
-            scripts/parity/package-lock.json
+            package-lock.json
+            front_end/parity/package-lock.json
       - name: The dashboard's files
         run: |
-          bash scripts/parity/fetch_data.sh "$RUNNER_TEMP/data"
-          npm ci --prefix scripts --no-audit --no-fund
-          cd scripts/parity && npm ci --no-audit --no-fund
+          bash front_end/parity/fetch_data.sh "$RUNNER_TEMP/data"
+          npm ci --no-audit --no-fund
+          cd front_end/parity && npm ci --no-audit --no-fund
       - name: The SQL page against the DAX page
         continue-on-error: ${{ inputs.deploy_anyway == true }}
-        run: cd scripts/parity && node sql_page.mjs "$RUNNER_TEMP/data"
+        run: cd front_end/parity && node sql_page.mjs "$RUNNER_TEMP/data"
       - name: The compiler against the commit before
         if: ${{ !cancelled() }}
         continue-on-error: true
@@ -84,10 +84,12 @@ jobs:
           git worktree add -q --detach "$RUNNER_TEMP/before" "$BEFORE"
           if [ -f "$RUNNER_TEMP/before/.gitmodules" ]; then
             git -C "$RUNNER_TEMP/before" submodule update --init -q  # older commit: dax-sql/ submodule
+          elif grep -q '"dax-sql"' "$RUNNER_TEMP/before/package.json" 2>/dev/null; then
+            npm ci --prefix "$RUNNER_TEMP/before" --no-audit --no-fund
           elif grep -q '"dax-sql"' "$RUNNER_TEMP/before/scripts/package.json" 2>/dev/null; then
             npm ci --prefix "$RUNNER_TEMP/before/scripts" --no-audit --no-fund
           fi
-          cd scripts/parity && node compiler_ab.mjs "$RUNNER_TEMP/data" "$RUNNER_TEMP/before" "$RUNNER_TEMP/slower"
+          cd front_end/parity && node compiler_ab.mjs "$RUNNER_TEMP/data" "$RUNNER_TEMP/before" "$RUNNER_TEMP/slower"
       - name: The slower queries' SQL and plans
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4
@@ -105,25 +107,25 @@ jobs:
         with:
           node-version: "24"
       - name: The page works out no figure
-        # scripts/parity/page_lint.mjs: no arithmetic in the page's script or its queries; a
+        # front_end/parity/page_lint.mjs: no arithmetic in the page's script or its queries; a
         # figure is a measure of semantic_model/ossie.yaml. How the page draws (scales, sizes,
-        # text) is in front_end/page/frontend/draw.js, which a review reads. The
-        # scripts' own yaml is installed here too: the site's staging, below, reads the model.
-        run: npm ci --prefix scripts --no-audit --no-fund && cd scripts/parity && npm ci --no-audit --no-fund && node page_lint.mjs
+        # text) is in front_end/shared/frontend/draw.js, which a review reads. Root yaml and
+        # dax-sql are installed here too: the site's staging, below, reads the model.
+        run: npm ci --no-audit --no-fund && cd front_end/parity && npm ci --no-audit --no-fund && node page_lint.mjs
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
           cache: pip
           cache-dependency-path: |
-            requirements*.txt
+            dbt/requirements/*.txt
             ingestion/requirements.txt
-      - run: pip install -r ingestion/requirements.txt -r requirements.txt
+      - run: pip install -r ingestion/requirements.txt -r dbt/requirements/duckdb.txt
       - name: Cache DuckDB extensions
         # Extension binaries sit in a folder per duckdb version: a newer duckdb installs its own.
         uses: actions/cache@v4
         with:
           path: ~/.duckdb/extensions
-          key: duckdb-ext-${{ runner.os }}-${{ hashFiles('requirements.txt') }}
+          key: duckdb-ext-${{ runner.os }}-${{ hashFiles('dbt/requirements/duckdb.txt') }}
       - name: Unit tests for ingestion
         run: python -m unittest discover -s ingestion -p "test_ingest.py" -v
       - name: Build, test and publish docs
@@ -136,13 +138,13 @@ jobs:
           python ingestion/ingest.py
           dbt build --target ci --project-dir dbt --profiles-dir dbt
           dbt docs generate --target ci --project-dir dbt --profiles-dir dbt --empty-catalog
-          mkdir -p front_end/page/dag
-          cp dbt/target/index.html front_end/page/dag/
+          mkdir -p front_end/shared/dag
+          cp dbt/target/index.html front_end/shared/dag/
           # A docs file is copied only when it says something new: dbt stamps each run into
           # the metadata and every node's created_at, so a plain copy changed both files on
           # every push (192 "Update dbt docs" commits in the week to 2026-10-08).
           for f in manifest.json catalog.json; do
-            if python - "dbt/target/$f" "front_end/page/dag/$f" <<'PY'
+            if python - "dbt/target/$f" "front_end/shared/dag/$f" <<'PY'
           import json, os, sys
           STAMPS = {"created_at", "generated_at", "invocation_id", "invocation_started_at", "user_id"}
           def strip(x):
@@ -153,14 +155,14 @@ jobs:
           same = os.path.exists(old) and strip(json.load(open(new))) == strip(json.load(open(old)))
           sys.exit(1 if same else 0)
           PY
-            then cp "dbt/target/$f" front_end/page/dag/; fi
+            then cp "dbt/target/$f" front_end/shared/dag/; fi
           done
       - name: Commit dbt docs
         if: github.ref == 'refs/heads/main' && github.event_name == 'push'
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add front_end/page/dag/
+          git add front_end/shared/dag/
           # A run checks out the commit that triggered it, so the previous run's docs commit
           # can land on main after it: both rewrite the same generated files and the rebase
           # conflicts. Runs are queued in push order, so this run's files are the newer ones:
@@ -170,9 +172,9 @@ jobs:
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         run: |
           # The DAX page at the root, the SQL page at sql/, stamped (the script says how).
-          node scripts/stage_pages.mjs deploy "${GITHUB_SHA::7}"
+          node front_end/build/stage_pages.mjs deploy "${GITHUB_SHA::7}"
       - name: Deploy to nemtracker
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         env:
           NEMTRACKER_TOKEN: ${{ secrets.NEMTRACKER_TOKEN }}
-        run: bash scripts/deploy_pages.sh ./deploy "deploy from ${{ github.repository }}@${{ github.sha }}"
+        run: bash front_end/clients/github_pages_duckdb/scripts/deploy_pages.sh ./deploy "deploy from ${{ github.repository }}@${{ github.sha }}"

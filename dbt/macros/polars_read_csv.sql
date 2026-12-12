@@ -5,7 +5,7 @@
 
      Because dbt-polars refuses SQL hooks (pre_hook/post_hook), pending files are resolved at
      compile time via `run_query`, read in ONE Polars SQL `read_csv([...])` call, and logged as
-     a JSON marker (`{"polars_batch": ...}`) that `scripts/run_polars.py` appends to
+     a JSON marker (`{"polars_batch": ...}`) that `dbt/runners/run_polars.py` appends to
      `landing.processed_files` for every landing fact that succeeds. --#}
 
 {% macro polars_processed_files_reset(model_name) -%}
