@@ -20,8 +20,6 @@
     on_schema_change='sync_all_columns'
 ) }}
 
--- depends_on: {{ ref('stg_csv_archive_log') }}
-
 {%- if execute and flags.WHICH in ('run', 'build', 'retry') %}
   {%- do run_query(sail_register_reference_view('sail_registration', 'registration')) %}
   {%- do run_query(sail_register_reference_view('sail_duid_unregistered', 'duid_unregistered')) %}

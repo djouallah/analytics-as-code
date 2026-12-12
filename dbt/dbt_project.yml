@@ -21,9 +21,9 @@ on-run-start:
   - "{% if execute and target.name != 'ci' and flags.WHICH in ('run', 'build', 'retry') and not env_var('FILES_PATH', '') %}{{ exceptions.raise_compiler_error('FILES_PATH is not set: the ' ~ target.name ~ ' target writes the shared catalog and needs the OneLake Files path of its CSV archive (see AGENTS.md, Auth)') }}{% else %}SELECT 1{% endif %}"
   - "{% if target.type == 'duckdb' and target.name != 'ci' %}SET GLOBAL azure_transport_option_type = '{{ env_var('AZURE_TRANSPORT_OPTION_TYPE', 'default') }}'{% else %}SELECT 1{% endif %}"
   - "{% if target.type == 'duckdb' and target.name != 'ci' %}SET GLOBAL temp_directory = '/tmp/duckdb_spill'{% else %}SELECT 1{% endif %}"
-  # Sail reads the durable archive log parquet as a GLOBAL temporary view so
-  # stg_csv_archive_log.sql can sync any unmaterialized rows into landing.stg_csv_archive_log.
-  - "{% if execute and target.type == 'spark' and flags.WHICH in ('run', 'build', 'retry') %}CREATE OR REPLACE GLOBAL TEMPORARY VIEW csv_archive_log USING parquet OPTIONS (path '{{ get_root_path() }}/csv_archive_log.parquet'){% else %}SELECT 1{% endif %}"
+  # Sail reads the durable archive log parquet as a GLOBAL temporary view so landing facts
+  # and tests can read csv_archive_log.parquet directly without an Iceberg table.
+  - "{% if execute and target.type == 'spark' and flags.WHICH in ('run', 'build', 'retry', 'test') %}CREATE OR REPLACE GLOBAL TEMPORARY VIEW csv_archive_log USING parquet OPTIONS (path '{{ get_root_path() }}/csv_archive_log.parquet'){% else %}SELECT 1{% endif %}"
 
 # Environment contract (set by the workflows / a local shell):
 #   ONELAKE_TOKEN, ONELAKE_ENDPOINT, WAREHOUSE_PATH  -> profiles.yml (Iceberg attach) / scripts/run_sail.py
@@ -39,9 +39,6 @@ models:
     # and test whichever tree is enabled without being gated off.
     duckdb:
       +enabled: "{{ target.type == 'duckdb' }}"
-      staging:
-        +materialized: view
-        +schema: landing
       dimensions:
         +materialized: table
         +schema: mart
@@ -51,8 +48,6 @@ models:
     spark:
       +enabled: "{{ target.type == 'spark' }}"
       +file_format: iceberg
-      staging:
-        +schema: landing
       dimensions:
         +schema: mart
       marts:

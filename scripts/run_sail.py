@@ -6,7 +6,7 @@ targets, sets `spark.sql.session.timeZone = UTC` (matching DuckDB's `TimeZone: U
 exports `SPARK_REMOTE` for dbt-spark's `method: session`, and invokes dbt in-process.
 
 Usage:
-    python scripts/run_sail.py run --exclude stg_csv_archive_log tag:powerbi
+    python scripts/run_sail.py run --exclude tag:powerbi
     python scripts/run_sail.py run --select tag:powerbi
     python scripts/run_sail.py parse
 

@@ -30,10 +30,11 @@ COALESCE((SELECT MAX(processed_at) FROM {{ ref('processed_files') }}
          TIMESTAMPTZ '1900-01-01 00:00:00+00')
 {%- endmacro %}
 
-{% macro pending_archive_filter(log_relation, source_type) -%}
+{% macro pending_archive_filter(source_type) -%}
 {%- set source_types = [source_type] if source_type is string else source_type -%}
-FROM {{ log_relation }} l
-WHERE l.source_type IN ('{{ source_types | join("', '") }}')
+FROM {{ archive_log() }} l
+WHERE l.csv_filename IS NOT NULL
+  AND l.source_type IN ('{{ source_types | join("', '") }}')
   AND NOT EXISTS (
     SELECT 1 FROM {{ ref('processed_files') }} p
     WHERE p.model = '{{ this.identifier }}'
@@ -49,20 +50,20 @@ WHERE l.source_type IN ('{{ source_types | join("', '") }}')
      for the models built on it. record_processed_files leaves it out. --#}
 {% macro no_archive_file() -%}/tmp/iceberg_as_code_no_files.csv{%- endmacro %}
 
-{% macro set_pending_archive_paths(var_name, log_relation, source_type) -%}
+{% macro set_pending_archive_paths(var_name, source_type) -%}
 COPY (SELECT NULL AS x WHERE FALSE) TO '{{ no_archive_file() }}' (HEADER false);
 SET VARIABLE {{ var_name }} = (
   SELECT COALESCE(list('{{ get_csv_archive_path() }}' || archive_path), ['{{ no_archive_file() }}'])
   FROM (
     SELECT DISTINCT l.archive_path
-    {{ pending_archive_filter(log_relation, source_type) }}
+    {{ pending_archive_filter(source_type) }}
     ORDER BY l.archive_path DESC
     LIMIT {{ env_var('process_limit', '1000') }}
   )
 )
 {%- endmacro %}
 
-{% macro pending_archive_count(log_relation, source_type) -%}
+{% macro pending_archive_count(source_type) -%}
 SELECT COUNT(*) AS cnt
-{{ pending_archive_filter(log_relation, source_type) }}
+{{ pending_archive_filter(source_type) }}
 {%- endmacro %}

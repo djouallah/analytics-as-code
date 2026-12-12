@@ -8,8 +8,6 @@
     tags=['powerbi']
 ) }}
 
--- depends_on: {{ ref('stg_csv_archive_log') }}
-
 {%- if execute and flags.WHICH in ('run', 'build', 'retry') %}
   {%- do run_query(sail_register_reference_view('sail_interconnector_ref', 'interconnector',
         columns=['INTERCONNECTORID', 'REGIONFROM', 'REGIONTO', 'DESCRIPTION'], optional=true)) %}

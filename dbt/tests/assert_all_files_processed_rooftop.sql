@@ -8,7 +8,7 @@
 SELECT DISTINCT
   l.source_type,
   l.csv_filename
-FROM {{ ref('stg_csv_archive_log') }} l
+FROM {{ archive_log() }} l
 WHERE l.source_type IN ('rooftop_today', 'rooftop_weekly', 'rooftop_monthly')
   AND NOT EXISTS (
     SELECT 1

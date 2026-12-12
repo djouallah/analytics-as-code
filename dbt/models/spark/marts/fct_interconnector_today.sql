@@ -20,7 +20,6 @@
     post_hook="{{ sail_record_and_drop_stage() }}"
 ) }}
 
--- depends_on: {{ ref('stg_csv_archive_log') }}
 -- depends_on: {{ ref('processed_files') }}
 
 {% if sail_has_pending_files(['price_today', 'interconnector_monthly']) %}

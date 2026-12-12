@@ -33,8 +33,9 @@ COALESCE((SELECT MAX(processed_at) FROM {{ ref('processed_files') }}
 
 {% macro sail_pending_filter(source_type) -%}
 {%- set source_types = [source_type] if source_type is string else source_type -%}
-FROM {{ ref('stg_csv_archive_log') }} l
-WHERE l.source_type IN ('{{ source_types | join("', '") }}')
+FROM {{ archive_log() }} l
+WHERE l.csv_filename IS NOT NULL
+  AND l.source_type IN ('{{ source_types | join("', '") }}')
   AND NOT EXISTS (
     SELECT 1 FROM {{ ref('processed_files') }} p
     WHERE p.model = '{{ this.identifier }}'
@@ -170,7 +171,7 @@ WHERE l.source_type IN ('{{ source_types | join("', '") }}')
   {%- set opts = "path '" ~ path ~ "', header 'true'" ~ (", inferSchema 'true'" if infer_schema else "") -%}
   {%- if optional -%}
     {%- set exists = true -%}
-    {%- set check = run_query("SELECT COUNT(*) FROM " ~ ref('stg_csv_archive_log') ~ " WHERE archive_path = '/duid/" ~ file_name ~ ".csv'") -%}
+    {%- set check = run_query("SELECT COUNT(*) FROM " ~ archive_log() ~ " WHERE archive_path = '/duid/" ~ file_name ~ ".csv'") -%}
     {%- if not check or check.rows[0][0] == 0 -%}
       {%- set exists = false -%}
     {%- endif -%}

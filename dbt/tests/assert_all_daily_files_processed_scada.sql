@@ -10,7 +10,7 @@
 
 SELECT DISTINCT
   l.csv_filename
-FROM {{ ref('stg_csv_archive_log') }} l
+FROM {{ archive_log() }} l
 WHERE l.source_type = 'daily'
   AND NOT EXISTS (
     SELECT 1

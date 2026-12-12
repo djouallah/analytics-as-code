@@ -12,8 +12,6 @@
     tags=['powerbi']
 ) }}
 
--- depends_on: {{ ref('stg_csv_archive_log') }}
-
 {%- set links_sql %}
 SELECT
   INTERCONNECTORID AS interconnector,

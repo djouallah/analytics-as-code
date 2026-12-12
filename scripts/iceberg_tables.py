@@ -22,7 +22,6 @@ TABLES = [
     "landing.fct_rooftop_pv",
     "mart.dim_calendar",
     "mart.dim_duid",
-    "landing.stg_csv_archive_log",
     "landing.fct_price",
     "landing.fct_scada",
     "mart.dim_region",

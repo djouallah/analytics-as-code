@@ -34,9 +34,6 @@
     on_schema_change='sync_all_columns'
 ) }}
 
--- Ensure the download runs first
--- depends_on: {{ ref('stg_csv_archive_log') }}
-
 {% set units_sql %}
 WITH
   -- Deliberately an inline CTE, not a seed: 6 static rows aren't worth a

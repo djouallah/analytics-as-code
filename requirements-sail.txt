@@ -1,8 +1,9 @@
 # LakeSail (Sail) transformation target: dbt-spark `method: session` on Sail's in-process
-# Spark Connect server (no JVM). Installed alongside requirements.txt (which pins dbt-core==1.12.5).
+# Spark Connect server (no JVM). Self-contained (no DuckDB / dbt-duckdb needed).
 #
 # dbt-spark WITHOUT the [session] extra: it would pull pyspark, and Sail needs pyspark-client
 # and never pyspark. Session mode imports pyspark at run time only.
+dbt-core==1.12.5
 dbt-spark==1.11.1
 pysail==0.8.0
 # The client pysail 0.8.0 tests against.

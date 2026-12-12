@@ -184,7 +184,7 @@ def main():
     # (dbt/macros/pending_archive_files.sql). A reset row makes every file processed before it
     # pending again, so the refill reads the whole archive, process_limit files per run.
     # Appended, never deleted; a missing processed_files (being rebuilt itself) needs none.
-    if schema == "landing" and tbl != "processed_files" and tbl != "stg_csv_archive_log":
+    if schema == "landing" and tbl != "processed_files":
         con = connect()
         try:
             con.execute(

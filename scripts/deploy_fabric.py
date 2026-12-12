@@ -65,7 +65,15 @@ LAKEHOUSE, PIPELINE, TEST_PIPELINE = "nem", "run_pipeline", "test_pipeline"
 PROJECT = "Files/project"
 # What the `run` notebook needs of the repo: the dbt project (dbt/), the pins it installs,
 # the Sail runner, and the table maintenance script.
-UPLOADED = ["dbt", "requirements.txt", "requirements-sail.txt", "scripts/maintain.py", "scripts/run_sail.py"]
+UPLOADED = [
+    "dbt",
+    "requirements.txt",
+    "requirements-ingest.txt",
+    "requirements-sail.txt",
+    "scripts/ingest.py",
+    "scripts/maintain.py",
+    "scripts/run_sail.py",
+]
 MODEL = "semantic_model/ossie.yaml"
 
 WS = os.environ["WS_ID"]
