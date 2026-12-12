@@ -27,16 +27,16 @@
 
     <div class="grid">
       <div class="card">
-        <h3>1. Humans own the permanent contract</h3>
-        <p>Write <code>spec.md</code> (inputs, star-schema grain, business rules), keep volatile raw ingestion separate and untouched, write 146 business-rule tests <em>before</em> SQL (with adversarial review), enforce Direct Lake Parquet layout, and define metrics once in Apache Ossie.</p>
+        <h3>1. You own the spec &amp; tests</h3>
+        <p>Define the spec and business-rule tests — let the AI agent write the SQL, dbt models, and semantic model.</p>
       </div>
       <div class="card">
-        <h3>2. Swap engines &amp; AI agents freely</h3>
-        <p>Every stage hands off an open format (Parquet log → Iceberg/Delta → Ossie YAML). Test ingestion, SQL/dbt (DuckDB, Polars, LakeSail, etc.), and DAX measures locally in seconds with no Fabric compute CU — then run lean on 2 vCores or scale to Fabric Spark / Warehouse.</p>
+        <h3>2. Open formats, any engine</h3>
+        <p>Parquet, Iceberg, and Apache Ossie keep engines swappable — test locally on DuckDB, Polars, or LakeSail, then run on Fabric.</p>
       </div>
       <div class="card">
         <h3>3. Ship solo or as a team</h3>
-        <p>A solo developer only needs local Git + <code>az login</code> + <code>fab deploy</code> straight from a laptop (no GitHub required). Teams add PR gates and zero-secret OIDC deploys — and both gate Power BI refresh on green <code>dbt test</code>.</p>
+        <p>Publish straight from your laptop with Git and <code>fab deploy</code>, or add PR gates and OIDC for teams.</p>
       </div>
     </div>
 
