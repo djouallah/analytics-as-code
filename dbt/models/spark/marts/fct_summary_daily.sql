@@ -10,11 +10,11 @@
 ) }}
 
 {%- set summary_min, summary_max = date_bounds(ref('fct_summary'), 'date') %}
-{%- set ranges = pending_day_ranges(floor=summary_min) %}
+{%- set ranges = pending_day_ranges(floor=summary_min, lookback=30) %}
 {%- set backfill_rooftop = var('backfill_rooftop', false) and is_incremental() %}
 {%- set this_min, this_max = date_bounds(this, 'date') if backfill_rooftop else (none, none) %}
 
-{% if is_incremental() and not backfill_rooftop and not has_whole_days(ranges) %}
+{% if is_incremental() and not backfill_rooftop and not has_missing_summary_daily(ranges) %}
 {{ nothing_to_do() }}
 {% else %}
 WITH

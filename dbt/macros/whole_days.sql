@@ -22,7 +22,7 @@
      `floor` is a date below which no day is taken (fct_summary_daily: the oldest day
      fct_summary holds, which it fills newest first). --#}
 
-{% macro pending_day_ranges(floor=none) -%}
+{% macro pending_day_ranges(floor=none, lookback=0) -%}
   {%- set process_limit = env_var('process_limit', '1000') | int -%}
   {%- set day = modules.datetime.timedelta(days=1) -%}
   {%- set scada_min, scada_max = date_bounds(ref('fct_scada'), 'DATE') -%}
@@ -32,7 +32,7 @@
     {#- fct_scada's oldest date is never whole either: its first next-day file starts at 04:05. #}
     {%- set oldest = scada_min + day if floor is none or floor < scada_min + day else floor -%}
     {%- if this_max -%}
-      {%- do ranges.append((this_max + day, scada_max)) -%}
+      {%- do ranges.append((this_max + day - lookback * day, scada_max)) -%}
       {%- if this_min and this_min > oldest -%}
         {%- do ranges.append((this_min - process_limit * day, this_min)) -%}
       {%- endif -%}
@@ -77,5 +77,36 @@
   {%- endif -%}
   {%- set n = run_query("SELECT COUNT(*) FROM (" ~ whole_days(ranges) ~ ") AS w").rows[0][0] -%}
   {%- do log(this.identifier ~ ": " ~ n ~ " whole day(s) to write", info=True) -%}
+  {{ return(n > 0) }}
+{%- endmacro %}
+
+{#-- For fct_summary_daily with a lookback window: true only when at least one (DUID, date)
+     key in whole days of `ranges` is missing from {{ this }} (new settled day or newly
+     registered unit backfilled into fct_summary within the lookback window). Keeps steady-state
+     runs sending nothing while automatically healing late-registered units like WEBESS1. --#}
+{% macro has_missing_summary_daily(ranges) -%}
+  {%- if not execute or flags.WHICH not in ('run', 'build', 'retry') -%}
+    {{ return(true) }}
+  {%- endif -%}
+  {%- if ranges | length == 0 -%}
+    {{ return(false) }}
+  {%- endif -%}
+  {%- set q -%}
+    SELECT COUNT(*) FROM (
+      SELECT DISTINCT s.DUID, s.date
+      FROM {{ ref('fct_summary') }} s
+      JOIN {{ ref('dim_duid') }} d ON d.DUID = s.DUID
+      JOIN {{ ref('fct_region_daily') }} p ON p.REGIONID = d.Region AND p.date = s.date
+      WHERE {{ date_ranges_sql(ranges, 's.date') }}
+        AND s.date IN (SELECT date FROM ({{ whole_days(ranges) }}) AS w)
+        AND NOT EXISTS (
+          SELECT 1 FROM {{ this }} t
+          WHERE {{ date_ranges_sql(ranges, 't.date') }}
+            AND t.DUID = s.DUID AND t.date = s.date
+        )
+    ) AS missing
+  {%- endset -%}
+  {%- set n = run_query(q).rows[0][0] -%}
+  {%- do log(this.identifier ~ ": " ~ n ~ " missing (DUID, date) row(s) to write", info=True) -%}
   {{ return(n > 0) }}
 {%- endmacro %}
