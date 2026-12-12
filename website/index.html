@@ -28,28 +28,27 @@
     <div class="grid">
       <div class="card">
         <h3>1. You own the spec &amp; tests</h3>
-        <p>Define the spec and business-rule tests — let the AI agent write the SQL, dbt models, and semantic model.</p>
+        <p>Write the spec and business-rule tests. Let the AI agent write the SQL, dbt models, and semantic model.</p>
       </div>
       <div class="card">
         <h3>2. Open tables, any engine</h3>
-        <p>Iceberg and Delta tables keep engines swappable — develop locally on DuckDB, Polars, or LakeSail, then run on Fabric using Python or Spark.</p>
+        <p>Iceberg and Delta keep engines swappable. Develop locally on DuckDB, Polars, or LakeSail, then run on Fabric using Python or Spark.</p>
       </div>
       <div class="card">
         <h3>3. Ship solo or as a team</h3>
-        <p>Publish straight from your laptop with Git and <code>fab deploy</code>, or add PR gates and OIDC for teams.</p>
+        <p>Deploy straight from your laptop with Git and <code>fab deploy</code>, or add PR checks and OIDC for a team.</p>
       </div>
     </div>
 
     <figure class="diagram">
       <img src="workflow.svg" alt="Workflow: Local laptop VS Code dev with Git, AI agent, and local engine (DuckDB, Polars, LakeSail) -> Solo dev deploys directly from laptop via az login + fab deploy, or teams route through PR gates and OIDC to Microsoft Fabric">
-      <figcaption>Develop locally in VS Code with Git (no Fabric compute CU; OneLake dev runs only pay OneLake storage transaction CUs). Solo developers can publish straight from a laptop without GitHub; teams add PR gates and zero-secret OIDC.</figcaption>
+      <figcaption>Develop locally in VS Code with Git (no Fabric compute CU; OneLake dev reads/writes still pay OneLake storage transaction CUs). Solo devs can publish from a laptop without GitHub; teams add PR checks and OIDC.</figcaption>
     </figure>
 
-    <h2>Point Your VS Code Agent at the Skill</h2>
+    <h2>Use the Agent Skill in VS Code</h2>
     <p>
-      Point <strong>GitHub Copilot</strong> (or Claude / Codex) at this repository's skill and describe your source data —
-      it enforces the Human Spec Gate first, then walks through ingestion, test-first SQL + dbt, Direct Lake checks,
-      Apache Ossie + <code>dax-sql</code>, and deployment.
+      Point GitHub Copilot, Claude, or Codex at this repo's skill and describe your data.
+      It asks for your spec first, then builds ingestion, tests, SQL models, and the semantic model.
     </p>
     <pre><code id="skill-prompt">Follow the workflow in https://github.com/djouallah/analytics-as-code/blob/main/.github/skills/spec-driven-fabric-de/SKILL.md
 Start at Step 0 (Human Spec Gate): ask me about my source data, target grain, business rules, and chosen engine before writing code.</code></pre>
@@ -58,18 +57,9 @@ Start at Step 0 (Human Spec Gate): ask me about my source data, target grain, bu
       <a class="button" href="https://github.com/djouallah/analytics-as-code/blob/main/.github/skills/spec-driven-fabric-de/SKILL.md" target="_blank" rel="noopener">View SKILL.md on GitHub ↗</a>
     </div>
 
-    <div class="callout">
-      <p>
-        <strong>An honest note:</strong> Real Fabric, CLI, and open-format limitations are tracked without gloss in
-        <a href="bugs.html">Improvements</a> (starting with Workspace Identity ↔ GitHub OIDC). And one open question remains:
-        how the next generation builds senior data intuition when AI writes the SQL first — inspecting raw dirty data, reading query plans,
-        and breaking rules to watch tests catch them all help, but it is still an unsolved problem.
-      </p>
-    </div>
-
     <nav class="page-flow" aria-label="Reading path">
-      <span>Start of guide</span>
-      <a class="button primary" href="architecture.html">Next: Architecture &amp; Open Boundaries →</a>
+      <a href="bugs.html">Platform improvements &amp; issues</a>
+      <a class="button primary" href="architecture.html">Next: Architecture →</a>
     </nav>
   </main>
 

@@ -25,9 +25,8 @@
   <main class="wrap">
     <h1>7-Step Tutorial</h1>
     <p class="lead">
-      Every step maps directly to working code in
-      <a href="https://github.com/djouallah/analytics-as-code"><code>djouallah/analytics-as-code</code></a>
-      — define the spec, test everything locally on DuckDB / Polars / LakeSail, then ship straight from your laptop (solo) or via OIDC CI/CD (team).
+      Each step maps to working code in
+      <a href="https://github.com/djouallah/analytics-as-code"><code>djouallah/analytics-as-code</code></a>.
     </p>
 
     <nav class="step-nav" aria-label="Tutorial steps">
@@ -40,73 +39,68 @@
       <a href="#step-7">7. Deploy &amp; Gate BI</a>
     </nav>
 
-    <h2 id="step-1" class="no-rule"><span class="step-badge">Step 1 · Define</span><br>Write <code>spec.md</code> Before Prompting the Agent</h2>
+    <h2 id="step-1" class="no-rule"><span class="step-badge">Step 1</span><br>Write <code>spec.md</code> First</h2>
     <p>
-      Start with four short sections: <strong>What I have</strong>, <strong>What I want</strong> (target star schema &amp; grain),
-      <strong>Business rules</strong> (invariants no LLM can guess), and <strong>Architecture &amp; tool choices</strong>
-      (you choose the stack, not the agent). See this repo's real
+      Write four short sections before prompting an agent: what data you have, the target tables and grain,
+      the business rules, and the tools you want to use. Example:
       <a href="https://github.com/djouallah/analytics-as-code/blob/main/spec.md"><code>spec.md</code></a>.
     </p>
-    <pre><code>## Business rules (examples from this repo)
+    <pre><code>## Business rules (examples)
 - Keep source tables raw as published; never interpolate in landing.
 - Pricing run only (INTERVENTION = 0), exclude 0 MW rows, deduplicate overlapping files.
 - Curtailment applies strictly to Classification = 'Semi-Scheduled' (never fuel alone).
 - Energy accounting: output_mwh &gt;= 0, charging_mwh &lt;= 0, mwh = output_mwh + charging_mwh.
-- No UI client computes figures in JavaScript (0 arithmetic operations).</code></pre>
+- No calculations in JavaScript (0 arithmetic operations in UI code).</code></pre>
 
-    <h2 id="step-2"><span class="step-badge">Step 2 · Capture</span><br>Separate, Engine-Neutral Python Ingestion</h2>
+    <h2 id="step-2"><span class="step-badge">Step 2</span><br>Separate Python Ingestion</h2>
     <p>
-      Contrary to medallion-layer hype, <strong>ingestion from volatile sources is the only truly irreversible step</strong>.
-      Transformations can always be rebuilt; an upstream feed that rotates or disappears is gone forever.
+      Ingestion is the only step you cannot re-run if upstream files disappear. Keep it separate from transformations,
+      even if you use Spark or Polars.
     </p>
     <ul>
-      <li>Use plain Python (<a href="https://github.com/djouallah/analytics-as-code/blob/main/ingestion/ingest.py"><code>ingestion/ingest.py</code></a>: <code>obstore</code>, <code>pyarrow</code>, <code>python-calamine</code> — zero DuckDB/Spark dependency).</li>
-      <li>Land raw files untouched in OneLake <code>Files/</code> alongside a durable Parquet log (<code>Files/csv_archive_log.parquet</code>) with per-feed fault isolation.</li>
-      <li>Keep ingestion separate from transformation <strong>even if you use PySpark or Polars DataFrames</strong>, and isolate raw ingestion in a dedicated Lakehouse or workspace in production.</li>
+      <li>Use plain Python (<a href="https://github.com/djouallah/analytics-as-code/blob/main/ingestion/ingest.py"><code>ingestion/ingest.py</code></a>: <code>obstore</code>, <code>pyarrow</code>, <code>python-calamine</code>, no DuckDB or Spark dependency).</li>
+      <li>Save raw files untouched in OneLake <code>Files/</code> with a Parquet log (<code>Files/csv_archive_log.parquet</code>). A failing upstream feed logs a warning and skips itself; failed OneLake writes raise.</li>
+      <li>In production, isolate raw ingestion in its own Lakehouse or workspace.</li>
     </ul>
     <pre><code>pip install -r ingestion/requirements.txt -r dbt/requirements/duckdb.txt
 python -m unittest discover -s ingestion -p "test_ingest.py" -v</code></pre>
 
-    <h2 id="step-3"><span class="step-badge">Step 3 · Contract</span><br>Write Business-Rule Tests Before SQL (+ Adversarial Review)</h2>
+    <h2 id="step-3"><span class="step-badge">Step 3</span><br>Write Business-Rule Tests Before SQL</h2>
     <p>
-      Generic tests (<code>unique</code>, <code>not_null</code>) miss real business bugs (such as duplicate click-and-collect
-      events with distinct transaction IDs). Write custom SQL assertions in <code>dbt/tests/</code> first — accounting identities,
-      physical bounds, and cross-grain reconciliations (this repo runs <strong>146 dbt tests</strong>).
+      <code>unique</code> and <code>not_null</code> do not catch business bugs. Write custom SQL tests in
+      <code>dbt/tests/</code> first (accounting totals, bounds, freshness, cross-grain checks).
     </p>
     <p>
-      Before generating SQL, open a fresh chat and run an <strong>adversarial review</strong>:
-      <em>"Compare <code>spec.md</code> against <code>dbt/tests/</code> and show every way buggy SQL could pass all tests while violating a rule."</em>
+      Before writing SQL, open a fresh chat and ask another agent to break your tests:
+      <em>"Compare <code>spec.md</code> against <code>dbt/tests/</code> and show how buggy SQL could pass all tests while violating a rule."</em>
     </p>
 
-    <h2 id="step-4"><span class="step-badge">Step 4 · Transform</span><br>Let AI Generate SQL &amp; Run on a Local Engine</h2>
+    <h2 id="step-4"><span class="step-badge">Step 4</span><br>Generate SQL &amp; Test on a Local Engine</h2>
     <p>
-      SQL has a small execution blast radius and a closed vocabulary you can actually read when debugging (unlike open-ended
-      Python / DataFrame abstractions). Validate the full DAG locally in seconds on DuckDB, Polars, or LakeSail with no Fabric compute CU
-      (offline <code>ci</code> uses local files; hitting a OneLake dev Lakehouse from your laptop still pays OneLake storage transaction CUs):
+      SQL is easy to read when a test fails and has no filesystem or network side effects. Run the full DAG locally on
+      DuckDB, Polars, or LakeSail first (no Fabric compute CU; hitting a OneLake dev Lakehouse still pays OneLake storage transaction CUs):
     </p>
     <pre><code>python ingestion/ingest.py
 DBT_DUCKDB_PATH=ci.duckdb dbt build --target ci --project-dir dbt --profiles-dir dbt</code></pre>
-    <p>
-      Open table formats (Iceberg/Delta) and <code>dbt test</code> stay portable across engines. In this repo, you can target:
-    </p>
+    <p>Targets in this repo:</p>
     <table>
       <thead>
-        <tr><th>Target</th><th>Engine / Adapter</th><th>When to Use</th></tr>
+        <tr><th>Target</th><th>Engine / Adapter</th><th>Use Case</th></tr>
       </thead>
       <tbody>
-        <tr><td><code>prod</code> / <code>ci</code></td><td>DuckDB 2.0.1 (<code>dbt-duckdb</code>)</td><td>Best default for local dev &amp; lean 2-vCore Fabric Python notebooks.</td></tr>
-        <tr><td><code>sail</code> / <code>polars</code> / <code>velox</code></td><td>LakeSail, Polars, Spark + Gluten/Velox</td><td>Single-node Rust / native C++ Iceberg engines on the same OneLake tables.</td></tr>
-        <tr><td><code>fabricspark</code></td><td>Built-in Fabric Spark via Livy (<code>dbt-fabricspark</code>)</td><td>Managed enterprise Spark with <strong>zero Spark/JVM install</strong> and <code>readHeavyForPBI</code>.</td></tr>
-        <tr><td><code>dwh</code></td><td>Fabric Warehouse (<code>dbt-fabric</code>, profile wired)</td><td>Official Microsoft T-SQL adapter (pure-Python <code>mssql-python</code>, no ODBC); add T-SQL models under <code>dbt/models/dwh/</code>.</td></tr>
+        <tr><td><code>prod</code> / <code>ci</code></td><td>DuckDB 2.0.1 (<code>dbt-duckdb</code>)</td><td>Local dev and 2-vCore Fabric Python notebooks.</td></tr>
+        <tr><td><code>sail</code> / <code>polars</code> / <code>velox</code></td><td>LakeSail, Polars, Spark + Gluten/Velox</td><td>Single-node Rust / C++ Iceberg engines on the same OneLake tables.</td></tr>
+        <tr><td><code>fabricspark</code></td><td>Built-in Fabric Spark via Livy (<code>dbt-fabricspark</code>)</td><td>Fabric Spark with no local JVM install and <code>readHeavyForPBI</code>.</td></tr>
+        <tr><td><code>dwh</code></td><td>Fabric Warehouse (<code>dbt-fabric</code>, profile wired)</td><td>T-SQL via pure-Python <code>mssql-python</code> (add models under <code>dbt/models/dwh/</code>).</td></tr>
       </tbody>
     </table>
 
-    <h2 id="step-5"><span class="step-badge">Step 5 · Storage Physics</span><br>Check Direct Lake Parquet Layout &amp; Maintain Tables</h2>
+    <h2 id="step-5"><span class="step-badge">Step 5</span><br>Check Direct Lake Parquet Layout &amp; Maintain Tables</h2>
     <p>
-      Direct Lake transcodes <strong>1 Parquet row group → 1 VertiPaq segment</strong>. From
+      Direct Lake maps <strong>1 Parquet row group → 1 VertiPaq segment</strong>. From
       <a href="https://github.com/djouallah/direct-lake-parquet-layout"><code>direct-lake-parquet-layout</code></a>
-      (~1.1B real rows on live Fabric capacity): target <strong>2–6M rows per row group</strong>, sort globally by filter
-      columns, keep dictionary <code>encoding_stats</code> in footers, and enable <code>readHeavyForPBI</code> on Fabric Spark.
+      (~1.1B rows on Fabric): aim for 2–6M rows per row group, sort by filter columns, keep dictionary
+      <code>encoding_stats</code>, and set <code>readHeavyForPBI</code> on Fabric Spark.
     </p>
     <pre><code># Audit live OneLake Iceberg mart tables (row groups, dictionary %, V-Order):
 python catalog/check_parquet_layout.py
@@ -114,52 +108,52 @@ python catalog/check_parquet_layout.py
 # Offline unit test:
 python -m unittest discover -s catalog -p "test_*.py" -v</code></pre>
 
-    <h2 id="step-6"><span class="step-badge">Step 6 · Semantic Model</span><br>Debug Ossie DAX Measures Locally with <code>dax-sql</code>, Then Publish</h2>
+    <h2 id="step-6"><span class="step-badge">Step 6</span><br>Test Ossie DAX Locally with <code>dax-sql</code>, Then Publish</h2>
     <p>
-      Author tables, relationships, and DAX measures once in
+      Define tables, relationships, and DAX measures once in
       <a href="https://github.com/djouallah/analytics-as-code/blob/main/semantic_model/ossie.yaml"><code>semantic_model/ossie.yaml</code></a>.
-      Unlike static PBIP/TMDL linters (structure only) or Windows Power BI Desktop,
-      <strong><code>dax-sql</code> compiles and executes every DAX measure directly on <code>ci.duckdb</code></strong>
-      in seconds — no Power BI Desktop or Fabric compute needed:
+      Use <code>dax-sql</code> to compile and run every measure on local <code>ci.duckdb</code> before publishing
+      (no Power BI Desktop or Fabric compute needed):
     </p>
-    <pre><code># Run all 63 measures x 4 filter contexts (252 checks) against local ci.duckdb:
+    <pre><code># Run all measures across 4 filter contexts on local ci.duckdb:
 npm ci &amp;&amp; npm ci --prefix front_end/parity
 node semantic_model/scripts/test_ossie_measures.mjs --db ci.duckdb
 
-# Debug a single measure and inspect its compiled DuckDB SQL:
+# Inspect the compiled SQL for one measure:
 node semantic_model/scripts/test_ossie_measures.mjs --db ci.duckdb --measure "Generation MWh" --show-sql</code></pre>
     <p>
-      Then publish to Fabric via
+      Publish to Fabric with
       <a href="https://github.com/djouallah/analytics-as-code/blob/main/semantic_model/scripts/deploy_model.py"><code>semantic_model/scripts/deploy_model.py</code></a>:
-      <code>--mode tmsl</code> for Service Principals / Warehouses / full <code>POWER_BI</code> extensions, or
-      <code>--mode semantic-view</code> for Fabric's native Semantic Views REST API (note the current SP preview limitation in <a href="bugs.html">Improvements</a>).
+      use <code>--mode tmsl</code> for Service Principals, Warehouses, or <code>POWER_BI</code> extensions, or
+      <code>--mode semantic-view</code> for Fabric's Semantic Views preview API (see SP limitation in <a href="bugs.html">Improvements</a>).
     </p>
 
-    <h2 id="step-7"><span class="step-badge">Step 7 · Ship &amp; Operate</span><br>Deploy to Fabric (Solo Laptop or Team CI/CD) &amp; Gate Refresh</h2>
+    <h2 id="step-7"><span class="step-badge">Step 7</span><br>Deploy to Fabric (Solo or Team) &amp; Gate Refresh</h2>
     <p>
-      Pick the deployment path that matches your team size — both use the exact same
+      Both solo and team setups run
       <a href="https://github.com/djouallah/analytics-as-code/blob/main/fabric/deploy.py"><code>fabric/deploy.py</code></a>
-      (<code>ms-fabric-cli</code> <code>fab deploy --config</code> + Fabric REST API):
+      (<code>fab deploy --config</code> + Fabric REST API):
     </p>
     <ul>
-      <li><strong>Solo developer (Git only — no GitHub required):</strong> version everything in local Git, run <code>az login</code>, and publish straight from your laptop into your Fabric workspace:
+      <li><strong>Solo developer (local Git, no GitHub needed):</strong> commit in Git, run <code>az login</code>, and deploy from your laptop:
         <pre><code>az login
 WS_ID=&lt;workspace-guid&gt; python fabric/deploy.py data model schedule</code></pre>
       </li>
-      <li><strong>Team / production (GitHub Actions or Azure DevOps + OIDC):</strong> every PR runs all 3 test layers in
+      <li><strong>Team / production (GitHub Actions or Azure DevOps + OIDC):</strong> PRs run all tests in
         <a href="https://github.com/djouallah/analytics-as-code/blob/main/.github/workflows/build.yml"><code>build.yml</code></a>,
-        and merges/dispatches deploy via zero-secret OIDC Service Principal (<a href="https://github.com/djouallah/analytics-as-code/blob/main/.github/workflows/deploy_fabric.yml"><code>deploy_fabric.yml</code></a>) with required reviewers on <code>production</code>.
+        and <a href="https://github.com/djouallah/analytics-as-code/blob/main/.github/workflows/deploy_fabric.yml"><code>deploy_fabric.yml</code></a>
+        deploys via OIDC Service Principal with required reviewers on <code>production</code>.
       </li>
     </ul>
     <p>
-      In both cases, turn <strong>off</strong> <em>"Keep your Direct Lake data up to date"</em> and let
+      Turn <strong>off</strong> <em>"Keep your Direct Lake data up to date"</em> and let
       <a href="https://github.com/djouallah/analytics-as-code/blob/main/fabric/items/test_pipeline.DataPipeline/pipeline-content.json"><code>test_pipeline</code></a>
-      run <code>command="refresh"</code> <strong>only when <code>dbt test</code> succeeds</strong> — so wrong numbers never reach business users.
+      run <code>command="refresh"</code> only when <code>dbt test</code> passes, so failed builds do not update reports.
     </p>
 
     <nav class="page-flow" aria-label="Reading path">
-      <a class="button" href="architecture.html">← Back: Architecture</a>
-      <a class="button primary" href="bugs.html">Next: Platform Improvements →</a>
+      <a class="button" href="architecture.html">← Architecture</a>
+      <a class="button primary" href="bugs.html">Next: Improvements →</a>
     </nav>
   </main>
 

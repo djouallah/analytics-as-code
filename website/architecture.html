@@ -25,58 +25,57 @@
   <main class="wrap wide">
     <h1>Architecture</h1>
     <p class="lead">
-      Every stage hands off an open format, so compute engines, semantic model consumers, and AI coding agents
-      remain interchangeable while the tests and data model stay permanent.
+      Each stage writes an open format, so you can swap engines or AI tools without rewriting the tests or semantic model.
     </p>
 
     <figure class="diagram">
       <img src="architecture.svg" alt="Analytics as Code end-to-end data architecture">
-      <figcaption>End-to-end open-format pipeline: Python ingestion → dbt → Iceberg → dbt tests → Apache Ossie → Semantic Model → Power BI, Fabric Apps &amp; Data Agents.</figcaption>
+      <figcaption>Python ingestion → dbt → Iceberg → dbt tests → Apache Ossie → Semantic Model → Power BI, Fabric App &amp; Data Agents.</figcaption>
     </figure>
 
-    <h2>Five Open-Format Boundaries</h2>
+    <h2>Open Boundaries</h2>
     <table>
       <thead>
-        <tr><th>Stage</th><th>Open Handoff</th><th>What You Can Swap</th><th>What Stays Permanent</th></tr>
+        <tr><th>Stage</th><th>Handoff</th><th>Swappable</th><th>Fixed Contract</th></tr>
       </thead>
       <tbody>
         <tr>
           <td><strong>1. Ingest</strong></td>
           <td>Raw <code>.csv.gz</code> + <code>csv_archive_log.parquet</code></td>
           <td>Object store (OneLake, S3, GCS, local via <code>obstore</code>)</td>
-          <td>Untouched volatile source archive (the one irreversible step)</td>
+          <td>Raw files as published (cannot be rebuilt if lost)</td>
         </tr>
         <tr>
           <td><strong>2. Transform</strong></td>
-          <td>OneLake Iceberg (or Delta) tables</td>
-          <td>DuckDB, LakeSail, Polars, Velox, Fabric Spark (Livy), Warehouse</td>
-          <td>Target <code>landing</code> &amp; <code>mart</code> star-schema grain + Direct Lake Parquet layout</td>
+          <td>OneLake Iceberg or Delta tables</td>
+          <td>DuckDB, LakeSail, Polars, Velox, Fabric Spark, Warehouse</td>
+          <td><code>landing</code> &amp; <code>mart</code> star-schema grain and Parquet layout</td>
         </tr>
         <tr>
-          <td><strong>3. Verify</strong></td>
+          <td><strong>3. Test</strong></td>
           <td><code>dbt test</code> SQL assertions</td>
-          <td>dbt v1 Python or dbt v2 Rust Fusion; any AI writing SQL</td>
-          <td>146 data integrity, completeness &amp; business-rule assertions</td>
+          <td>dbt v1 Python or dbt v2 Rust; any AI writing SQL</td>
+          <td>Data integrity, completeness, and business-rule tests</td>
         </tr>
         <tr>
           <td><strong>4. Model</strong></td>
           <td><code>semantic_model/ossie.yaml</code></td>
-          <td>Publish via TMSL (<code>fabric-cicd</code>) or Semantic Views API</td>
-          <td>Single source of truth for relationships &amp; 63 DAX measures</td>
+          <td>TMSL (<code>fabric-cicd</code>) or Semantic Views API</td>
+          <td>Relationships and DAX measures defined once</td>
         </tr>
         <tr>
           <td><strong>5. Consume</strong></td>
-          <td>Published Power BI Semantic Model (or <code>dax-sql</code>)</td>
-          <td>Power BI reports, Fabric Apps, Data Agents, DuckDB-WASM web UI</td>
-          <td>Zero-arithmetic clients (every figure is a governed measure)</td>
+          <td>Power BI Semantic Model (or <code>dax-sql</code>)</td>
+          <td>Power BI reports, Fabric App, Data Agents, web UI</td>
+          <td>No calculations in the front end</td>
         </tr>
       </tbody>
     </table>
 
-    <h2>Consumers of the Semantic Model</h2>
+    <h2>Clients</h2>
     <table>
       <thead>
-        <tr><th>Client</th><th>Folder</th><th>How It Queries the Model</th><th>Audience</th></tr>
+        <tr><th>Client</th><th>Folder</th><th>How It Queries</th><th>Audience</th></tr>
       </thead>
       <tbody>
         <tr>
@@ -86,9 +85,9 @@
           <td>Internal (Fabric)</td>
         </tr>
         <tr>
-          <td><strong>Fabric App — Power BI</strong></td>
+          <td><strong>Fabric App (Power BI)</strong></td>
           <td><code>front_end/clients/fabric_apps/powerbi_vertipaq/</code></td>
-          <td>Custom web app sending DAX to the published <code>nem</code> Semantic Model via Rayfin connector</td>
+          <td>Custom web app sending DAX to the published <code>nem</code> Semantic Model</td>
           <td>Internal (Fabric SSO)</td>
         </tr>
         <tr>
@@ -98,9 +97,9 @@
           <td>Public (<a href="https://nemtracker.github.io/">nemtracker.github.io</a>)</td>
         </tr>
         <tr>
-          <td><strong>Fabric App — Iceberg</strong></td>
+          <td><strong>Fabric App (Iceberg)</strong></td>
           <td><code>front_end/clients/fabric_apps/duckdb_iceberg/</code></td>
-          <td>DuckDB-WASM compiling <code>ossie.yaml</code> via <code>dax-sql</code> directly over OneLake Iceberg (read-only SAS + OPFS)</td>
+          <td>DuckDB-WASM compiling <code>ossie.yaml</code> via <code>dax-sql</code> over OneLake Iceberg (read-only SAS + OPFS)</td>
           <td>Internal (Fabric SSO)</td>
         </tr>
       </tbody>
@@ -108,26 +107,26 @@
 
     <h2>Repository Layout</h2>
     <pre><code>analytics-as-code/
-├── spec.md                       # Human-owned spec (inputs, grain, business rules, tools)
-├── ingestion/                    # Stage 1: Engine-neutral Python downloader + Parquet log + unit tests
-├── dbt/                          # Stage 2 &amp; 3: Multi-engine SQL (duckdb/, spark/, polars/), runners/, requirements/, 146 tests
-├── catalog/                      # OneLake Iceberg maintenance (maintain.py), rebuilds, Direct Lake Parquet layout check
-├── fabric/                       # fab CLI deploy orchestrator (deploy.py) &amp; Fabric items/ (Lakehouse, Notebook, Pipelines)
-├── semantic_model/               # Stage 4: Single Apache Ossie model (ossie.yaml) + dax-sql CI check + deploy/XMLA scripts
-├── front_end/                    # Stage 5: Shared dashboard UI (shared/), 3 clients/, build/, and parity/ suite
-├── website/                      # This site (published to djouallah.github.io/analytics-as-code/)
+├── spec.md                       # Spec (inputs, grain, business rules, tools)
+├── ingestion/                    # Stage 1: Plain Python downloader + Parquet log + unit tests
+├── dbt/                          # Stage 2 &amp; 3: Multi-engine SQL (duckdb/, spark/, polars/), runners/, requirements/, tests/
+├── catalog/                      # Iceberg maintenance (maintain.py), rebuilds, Parquet layout check
+├── fabric/                       # fab deploy script (deploy.py) &amp; Fabric items/ (Lakehouse, Notebook, Pipelines)
+├── semantic_model/               # Stage 4: Apache Ossie model (ossie.yaml) + dax-sql check + deploy/XMLA scripts
+├── front_end/                    # Stage 5: Shared dashboard UI (shared/), clients/, build/, parity/
+├── website/                      # This site (djouallah.github.io/analytics-as-code/)
 └── .github/
-    ├── skills/spec-driven-fabric-de/SKILL.md   # Reusable VS Code / GitHub Copilot agent skill
-    └── workflows/                              # Focused CI/CD workflows (zero secrets via OIDC)</code></pre>
+    ├── skills/spec-driven-fabric-de/SKILL.md   # Agent skill for VS Code / Copilot
+    └── workflows/                              # GitHub Actions workflows (OIDC)</code></pre>
 
     <p>
-      Deep dive: <a href="https://github.com/djouallah/analytics-as-code/blob/main/doc/ARCHITECTURE.md"><code>doc/ARCHITECTURE.md</code></a>
+      More details: <a href="https://github.com/djouallah/analytics-as-code/blob/main/doc/ARCHITECTURE.md"><code>doc/ARCHITECTURE.md</code></a>
       and <a href="https://github.com/djouallah/analytics-as-code/blob/main/front_end/README.md"><code>front_end/README.md</code></a>.
     </p>
 
     <nav class="page-flow" aria-label="Reading path">
-      <a class="button" href="./">← Back: Overview</a>
-      <a class="button primary" href="tutorial.html">Next: 7-Step Tutorial →</a>
+      <a class="button" href="./">← Overview</a>
+      <a class="button primary" href="tutorial.html">Next: Tutorial →</a>
     </nav>
   </main>
 
