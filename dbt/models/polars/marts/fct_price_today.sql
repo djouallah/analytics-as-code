@@ -1,0 +1,69 @@
+-- Intraday 5-minute DispatchIS PRICE (Polars): exact same Iceberg schema and grain as
+-- dbt/models/duckdb/marts/fct_price_today.sql.
+{{ config(
+    materialized='incremental',
+    incremental_strategy='merge',
+    unique_key=['file', 'REGIONID', 'SETTLEMENTDATE', 'INTERVENTION']
+) }}
+
+-- depends_on: {{ ref('processed_files') }}
+
+{%- set csv_cols = [
+    'I', 'DISPATCH', 'PRICE', 'xx', 'SETTLEMENTDATE', 'RUNNO',
+    'REGIONID', 'DISPATCHINTERVAL', 'INTERVENTION', 'RRP', 'EEP', 'ROP',
+    'APCFLAG', 'MARKETSUSPENDEDFLAG', 'LASTCHANGED',
+    'RAISE6SECRRP', 'RAISE6SECROP', 'RAISE6SECAPCFLAG',
+    'RAISE60SECRRP', 'RAISE60SECROP', 'RAISE60SECAPCFLAG',
+    'RAISE5MINRRP', 'RAISE5MINROP', 'RAISE5MINAPCFLAG',
+    'RAISEREGRRP', 'RAISEREGROP', 'RAISEREGAPCFLAG',
+    'LOWER6SECRRP', 'LOWER6SECROP', 'LOWER6SECAPCFLAG',
+    'LOWER60SECRRP', 'LOWER60SECROP', 'LOWER60SECAPCFLAG',
+    'LOWER5MINRRP', 'LOWER5MINROP', 'LOWER5MINAPCFLAG',
+    'LOWERREGRRP', 'LOWERREGROP', 'LOWERREGAPCFLAG',
+    'PRICE_STATUS',
+    'PRE_AP_ENERGY_PRICE', 'PRE_AP_RAISE6_PRICE', 'PRE_AP_RAISE60_PRICE',
+    'PRE_AP_RAISE5MIN_PRICE', 'PRE_AP_RAISEREG_PRICE', 'PRE_AP_LOWER6_PRICE',
+    'PRE_AP_LOWER60_PRICE', 'PRE_AP_LOWER5MIN_PRICE', 'PRE_AP_LOWERREG_PRICE',
+    'RAISE1SECRRP', 'RAISE1SECROP', 'RAISE1SECAPCFLAG',
+    'LOWER1SECRRP', 'LOWER1SECROP', 'LOWER1SECAPCFLAG',
+    'PRE_AP_RAISE1_PRICE', 'PRE_AP_LOWER1_PRICE',
+    'CUMUL_PRE_AP_ENERGY_PRICE', 'CUMUL_PRE_AP_RAISE6_PRICE', 'CUMUL_PRE_AP_RAISE60_PRICE',
+    'CUMUL_PRE_AP_RAISE5MIN_PRICE', 'CUMUL_PRE_AP_RAISEREG_PRICE', 'CUMUL_PRE_AP_LOWER6_PRICE',
+    'CUMUL_PRE_AP_LOWER60_PRICE', 'CUMUL_PRE_AP_LOWER5MIN_PRICE', 'CUMUL_PRE_AP_LOWERREG_PRICE',
+    'CUMUL_PRE_AP_RAISE1_PRICE', 'CUMUL_PRE_AP_LOWER1_PRICE',
+    'OCD_STATUS', 'MII_STATUS'
+] -%}
+{%- set not_double = ['I', 'DISPATCH', 'PRICE', 'xx', 'SETTLEMENTDATE', 'REGIONID', 'LASTCHANGED', 'PRICE_STATUS', 'OCD_STATUS', 'MII_STATUS'] -%}
+{%- set files = polars_pending_files('price_today') -%}
+
+{% if files is none or files | length > 0 %}
+WITH price_staging AS (
+  SELECT *
+  FROM {{ polars_read_csv(files, csv_cols) }}
+  WHERE I = 'D' AND PRICE = 'PRICE'
+)
+
+SELECT
+  REGIONID,
+  {%- for name in csv_cols if name not in not_double %}
+  TRY_CAST("{{ name }}" AS DOUBLE) AS "{{ name }}",
+  {%- endfor %}
+  CAST(SETTLEMENTDATE AS TIMESTAMPTZ) AS SETTLEMENTDATE,
+  CAST(CAST(SETTLEMENTDATE AS TIMESTAMPTZ) AS DATE) AS DATE,
+  {{ parse_filename('filename') }} AS file,
+  CAST(YEAR(CAST(SETTLEMENTDATE AS TIMESTAMPTZ)) AS INT) AS YEAR
+FROM price_staging
+{% elif not is_incremental() %}
+SELECT
+  CAST(NULL AS VARCHAR) AS REGIONID,
+  {%- for name in csv_cols if name not in not_double %}
+  CAST(NULL AS DOUBLE) AS "{{ name }}",
+  {%- endfor %}
+  CAST(NULL AS TIMESTAMPTZ) AS SETTLEMENTDATE,
+  CAST(NULL AS DATE) AS DATE,
+  CAST(NULL AS VARCHAR) AS file,
+  CAST(NULL AS INT) AS YEAR
+WHERE FALSE
+{% else %}
+{{ nothing_to_do() }}
+{% endif %}

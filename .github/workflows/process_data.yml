@@ -43,6 +43,7 @@ on:
           - sail
           - duckdb
           - velox
+          - polars
 
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
@@ -108,6 +109,16 @@ jobs:
       - name: Install Velox packages
         if: env.ENGINE == 'velox'
         run: pip install -r requirements-velox.txt
+      - name: Install Polars packages
+        if: env.ENGINE == 'polars'
+        run: pip install -r requirements-polars.txt
+      - name: Prepare Polars spill dir
+        if: env.ENGINE == 'polars'
+        run: |
+          sudo mkdir -p /mnt/polars_spill && sudo chown "$USER" /mnt/polars_spill
+          echo "POLARS_TEMP_DIR=/mnt/polars_spill" >> "$GITHUB_ENV"
+          echo "POLARS_OOC_DISK_BUDGET_MB=80000" >> "$GITHUB_ENV"
+          echo "POLARS_OOC_MEMORY_BUDGET_MB=10000" >> "$GITHUB_ENV"
       - name: Set up Java 17 (Velox)
         if: env.ENGINE == 'velox'
         uses: actions/setup-java@v4
@@ -188,4 +199,13 @@ jobs:
         timeout-minutes: ${{ inputs.backfill_rooftop && 85 || 45 }}
         run: >-
           python scripts/run_velox.py ${{ inputs.debug && '--debug' || '' }} run --select tag:powerbi
+          ${{ inputs.backfill_rooftop && '--vars "{backfill_rooftop: true}"' || '' }}
+      - name: Process data (Polars)
+        if: env.ENGINE == 'polars'
+        run: python scripts/run_polars.py ${{ inputs.debug && '--debug' || '' }} run --exclude tag:powerbi
+      - name: Build the Power BI tables (Polars)
+        if: env.ENGINE == 'polars'
+        timeout-minutes: ${{ inputs.backfill_rooftop && 85 || 45 }}
+        run: >-
+          python scripts/run_polars.py ${{ inputs.debug && '--debug' || '' }} run --select tag:powerbi
           ${{ inputs.backfill_rooftop && '--vars "{backfill_rooftop: true}"' || '' }}

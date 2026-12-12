@@ -1,0 +1,6 @@
+# Polars transformation target: dbt-polars over pyiceberg REST catalog (no DuckDB / no JVM).
+# Polars 2.2.0+ includes single-scan read_csv() over a file list, missing_columns/extra_columns
+# in SQL, spilling streaming group-by/window, and Iceberg manifest min/max pruning.
+dbt-core==1.12.5
+dbt-polars[iceberg]==0.6.1
+polars>=2.2.0

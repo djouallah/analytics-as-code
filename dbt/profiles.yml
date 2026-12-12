@@ -135,3 +135,24 @@ iceberg_as_code:
       host: localhost
       schema: "{{ env_var('DBT_SCHEMA', 'mart') }}"
       threads: 1
+
+    # Polars (dbt-polars over pyiceberg REST catalog), running dbt/models/polars/ against the
+    # exact same OneLake Iceberg catalog (`iceberg_catalog`) and tables (`landing`/`mart`) as
+    # DuckDB, Sail, and Velox. scripts/run_polars.py exports AZURE_STORAGE_TOKEN for Polars
+    # SQL read_csv()/read_parquet() on abfss:// and records processed_files after each run.
+    polars:
+      type: polars
+      database: iceberg_catalog
+      schema: "{{ env_var('DBT_SCHEMA', 'mart') }}"
+      threads: 1
+      catalogs:
+        - name: iceberg_catalog
+          type: iceberg
+          schema: "{{ env_var('DBT_SCHEMA', 'mart') }}"
+          pyiceberg_type: rest
+          uri: "{{ env_var('ONELAKE_ENDPOINT') }}"
+          warehouse: "{{ env_var('WAREHOUSE_PATH') }}"
+          adls.account-name: onelake
+          adls.account-host: onelake.blob.fabric.microsoft.com
+          token: "{{ env_var('ONELAKE_TOKEN') }}"
+          adls.token: "{{ env_var('ONELAKE_TOKEN') }}"

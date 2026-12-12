@@ -3,7 +3,8 @@
 ## Quick Reference
 - **Stack:** dbt-duckdb + **LakeSail** (`sail` target via `dbt-spark` `method: session`,
   `pysail==0.8.0`) + **Spark + Gluten/Velox** (`velox` target via `dbt-spark` `method: session`,
-  `pyspark==4.1.1`), **OneLake Iceberg REST catalog** (Microsoft Fabric workspace
+  `pyspark==4.1.1`) + **Polars** (`polars` target via `dbt-polars[iceberg]==0.6.1`,
+  `polars>=2.2.0`), **OneLake Iceberg REST catalog** (Microsoft Fabric workspace
   `power`, lakehouse `nem` — its own lakehouse, separate from the sibling repo's `data`, because
   both repos write identically-named tables in `landing`/`mart`)
 - **Run:** `dbt build --target ci --project-dir dbt --profiles-dir dbt` (test, plain DuckDB, no Iceberg; it
@@ -12,16 +13,16 @@
   vars below). **`dev` is `prod`**: same catalog, same `landing`/`mart` tables, there is no
   separate dev schema. It refuses to run without `FILES_PATH` (`dbt/dbt_project.yml`
   `on-run-start`): the archive would go to the local `/tmp` and its paths into the shared log.
-- **Run (Spark SQL targets — Sail & Velox):** `python scripts/run_sail.py run --exclude tag:powerbi`
-  and `python scripts/run_sail.py run --select tag:powerbi` (install `requirements-sail.txt`),
-  or `python scripts/run_velox.py run --exclude tag:powerbi` and
-  `python scripts/run_velox.py run --select tag:powerbi` (install `requirements-velox.txt`, JDK 17).
-  Both share the exact same `dbt/models/spark/` Spark SQL (`target.type == 'spark'`) and write
-  the exact same `landing`/`mart` Iceberg tables as DuckDB (`dbt/models/duckdb/`), with shared
-  `dbt/models/_{dimensions,marts}.yml` patch files, the same `landing.processed_files` watermark
-  and UTC timezone. Ingestion (`ingestion/ingest.py`), `dbt test` (`test_pipeline`), and table
-  maintenance (`scripts/maintain.py`) stay independent so switching engines only swaps the
-  transformation layer.
+- **Run (Spark & Polars targets — Sail, Velox, Polars):**
+  `python scripts/run_sail.py run --exclude tag:powerbi` + `--select tag:powerbi` (`requirements-sail.txt`),
+  `python scripts/run_velox.py run --exclude tag:powerbi` + `--select tag:powerbi` (`requirements-velox.txt`, JDK 17),
+  or `python scripts/run_polars.py run --exclude tag:powerbi` + `--select tag:powerbi` (`requirements-polars.txt`).
+  Sail and Velox share `dbt/models/spark/` (`target.type == 'spark'`), Polars runs `dbt/models/polars/`
+  (`target.type == 'polars'`), and DuckDB runs `dbt/models/duckdb/` (`target.type == 'duckdb'`), all
+  sharing `dbt/models/_{dimensions,marts}.yml` patch files, the same `landing.processed_files` watermark,
+  UTC timezone, and exact same `landing`/`mart` Iceberg tables. Ingestion (`ingestion/ingest.py`),
+  `dbt test` (`test_pipeline`), and table maintenance (`scripts/maintain.py`) stay independent so
+  switching engines only swaps the transformation layer.
 - **Layout:** the dbt project is `dbt/` (`dbt_project.yml`, `profiles.yml`, `models/`, `macros/`,
   `tests/`; at the top of the repo until 2026-10-28), the front end `front_end/`, the semantic
   model `semantic_model/`. `requirements.txt` and `requirements-sail.txt` stay at the top: the
