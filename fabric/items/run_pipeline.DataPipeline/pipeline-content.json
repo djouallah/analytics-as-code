@@ -32,6 +32,14 @@
             "engine": {
               "value": "duckdb",
               "type": "string"
+            },
+            "spark_resource_profile": {
+              "value": "readHeavyForPBI",
+              "type": "string"
+            },
+            "dwh_name": {
+              "value": "nem_dwh",
+              "type": "string"
             }
           }
         }

@@ -8,10 +8,14 @@ on:
   workflow_dispatch:
     inputs:
       probe:
-        description: "writes: row-replacing writes on throwaway tables; load: read-only loadTable of every table (catalog/probe_load_table.py)"
+        description: "writes: row-replacing writes on throwaway tables; load: read-only loadTable of every table; layout: Direct Lake Parquet layout check (catalog/check_parquet_layout.py)"
         type: choice
-        options: [writes, load]
+        options: [writes, load, layout]
         default: writes
+      tables:
+        description: "For probe=layout: optional comma-separated schema.table list (blank = core mart tables)"
+        required: false
+        default: ""
 
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
@@ -48,4 +52,10 @@ jobs:
           TOKEN=$(az account get-access-token --resource https://storage.azure.com/ --query accessToken -o tsv)
           echo "::add-mask::$TOKEN"
           echo "ONELAKE_TOKEN=$TOKEN" >> "$GITHUB_ENV"
-      - run: python catalog/${{ inputs.probe == 'load' && 'probe_load_table.py' || 'probe_catalog_writes.py' }}
+      - name: Run catalog probe
+        env:
+          LAYOUT_TABLES: ${{ inputs.tables }}
+        run: >-
+          python catalog/${{ inputs.probe == 'load' && 'probe_load_table.py'
+            || inputs.probe == 'layout' && 'check_parquet_layout.py'
+            || 'probe_catalog_writes.py' }}

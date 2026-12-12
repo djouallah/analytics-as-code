@@ -17,12 +17,12 @@
   {%- endif -%}
   {%- set started = modules.datetime.datetime.now() -%}
   {%- set sql -%}
-    {%- if target.name == 'ci' or target.type == 'polars' -%}
-      {#- Plain DuckDB (ci) and Polars 2.2+ (answers MIN/MAX from Iceberg manifest stats). -#}
+    {%- if target.name == 'ci' or target.type in ('polars', 'fabric') -%}
+      {#- Plain DuckDB (ci), Polars 2.2+ (Iceberg manifest stats), and Fabric Warehouse (dwh). -#}
       SELECT CAST(MIN({{ column }}) AS VARCHAR), CAST(MAX({{ column }}) AS VARCHAR), 0
       FROM {{ relation }}
-    {%- elif target.type == 'spark' -%}
-      {#- Sail 0.8.0 answers MIN/MAX directly from Iceberg manifest metadata without scanning data files. -#}
+    {%- elif target.type in ('spark', 'fabricspark') -%}
+      {#- Sail 0.8.0 and Fabric Spark answer MIN/MAX from Iceberg/Delta metadata without scanning data files. -#}
       SELECT CAST(MIN({{ column }}) AS STRING), CAST(MAX({{ column }}) AS STRING), 0
       FROM {{ relation }}
     {%- else -%}

@@ -98,8 +98,9 @@ WHERE l.csv_filename IS NOT NULL
   {%- set stage = sail_stage_relation() -%}
   {%- set pview = sail_pending_files_view() -%}
 
+  {%- set fmt = config.get('file_format', 'iceberg') -%}
   {%- do run_query('DROP TABLE IF EXISTS ' ~ stage ~ ' PURGE') -%}
-  {%- do run_query('CREATE TABLE ' ~ stage ~ ' (' ~ sail_csv_schema(cols) ~ ', `_fname` STRING) USING iceberg') -%}
+  {%- do run_query('CREATE TABLE ' ~ stage ~ ' (' ~ sail_csv_schema(cols) ~ ', `_fname` STRING) USING ' ~ fmt) -%}
 
   {%- if rows | length == 0 -%}
     {%- do run_query('CREATE OR REPLACE TEMPORARY VIEW ' ~ pview ~ ' AS SELECT CAST(NULL AS STRING) AS csv_filename WHERE FALSE') -%}

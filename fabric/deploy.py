@@ -111,7 +111,7 @@ def publish():
         content = items / f"{PIPELINE}.DataPipeline" / "pipeline-content.json"
         pipeline = json.loads(content.read_text(encoding="utf-8"))
         parameters = pipeline["properties"]["activities"][0]["typeProperties"]["parameters"]
-        for name in ("download_limit", "process_limit", "engine"):
+        for name in ("download_limit", "process_limit", "engine", "spark_resource_profile", "dwh_name"):
             value = os.environ.get(name.upper())
             if value:
                 parameters[name]["value"] = value
@@ -251,10 +251,15 @@ def main():
         run_and_wait(TEST_PIPELINE, item("items?type=DataPipeline", TEST_PIPELINE),
                      item("lakehouses", LAKEHOUSE), "test")
     if "model" in parts:
-        os.environ["LH_ID"] = item("lakehouses", LAKEHOUSE)
+        engine = os.environ.get("ENGINE", "duckdb")
+        if engine == "dwh":
+            dwh_name = os.environ.get("DWH_NAME", "nem_dwh")
+            os.environ["WH_ID"] = item("warehouses", dwh_name)
+        else:
+            os.environ["LH_ID"] = item("lakehouses", LAKEHOUSE)
         sys.path.insert(0, str(REPO / "semantic_model" / "scripts"))
         import deploy_model
-        deploy_model.main()
+        deploy_model.main([])
         print("published the semantic model")
     if "ossie" in parts:
         upload_model(item("lakehouses", LAKEHOUSE))

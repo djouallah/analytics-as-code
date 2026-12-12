@@ -1,0 +1,10 @@
+# Managed Fabric Spark over Livy (uses Fabric's built-in Spark runtime — zero Spark/JVM install).
+# Ported from djouallah/fabric-medallion-dbt (requirements/spark.txt).
+#
+# The run notebook sets DBT_FABRICSPARK_SKIP_OPTIMIZE=true so dbt-fabricspark 1.13+ does not
+# rewrite the layout after every Delta build, and defaults spark.fabric.resourceProfile to
+# readHeavyForPBI so V-Order is enabled for Power BI Direct Lake.
+# Pinned to 1.13.4: 1.13.5 rejects profiles omitting `database`.
+dbt-fabricspark==1.13.4
+# Named explicitly: dbt-fabricspark imports dbt.adapters.spark without declaring it as a dependency.
+dbt-spark

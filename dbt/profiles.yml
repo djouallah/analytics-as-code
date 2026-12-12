@@ -157,6 +157,45 @@ iceberg_as_code:
           token: "{{ env_var('ONELAKE_TOKEN') }}"
           adls.token: "{{ env_var('ONELAKE_TOKEN') }}"
 
+    # Managed Fabric Spark over Livy (uses Fabric's existing built-in Spark runtime — no local
+    # Spark/JVM/JARs installed). Ported from djouallah/fabric-medallion-dbt.
+    # Defaults spark.fabric.resourceProfile to readHeavyForPBI so V-Order is enabled for
+    # Power BI Direct Lake (1.0x-2.3x less Direct Lake CU vs. writeHeavy).
+    fabricspark:
+      type: fabricspark
+      method: livy
+      endpoint: https://api.fabric.microsoft.com/v1
+      workspaceid: "{{ env_var('FABRIC_WORKSPACE_ID') }}"
+      workspace_name: "{{ env_var('FABRIC_WORKSPACE_NAME', '') }}"
+      lakehouseid: "{{ env_var('FABRIC_LAKEHOUSE_ID') }}"
+      lakehouse: "{{ env_var('FABRIC_LAKEHOUSE_NAME', 'nem') }}"
+      schema: "{{ env_var('DBT_SCHEMA', 'mart') }}"
+      authentication: "{{ env_var('FABRIC_AUTH', 'CLI') }}"
+      threads: 4
+      connect_retries: 1
+      spark_config:
+        name: dbt_fabric_nem
+        conf:
+          spark.fabric.resourceProfile: "{{ env_var('SPARK_RESOURCE_PROFILE', 'readHeavyForPBI') }}"
+
+    # Fabric Warehouse (T-SQL) via Microsoft's official dbt-fabric adapter (pure-Python
+    # mssql-python driver; no ODBC install). Ported from djouallah/fabric-medallion-dbt.
+    dwh:
+      type: fabric
+      server: "{{ env_var('FABRIC_DWH_SERVER') }}"
+      database: "{{ env_var('FABRIC_DWH_NAME') }}"
+      schema: "{{ env_var('DBT_SCHEMA', 'mart') }}"
+      workspace_id: "{{ env_var('FABRIC_WORKSPACE_ID', '') }}"
+      authentication: "{{ env_var('FABRIC_AUTH', 'CLI') }}"
+      tenant_id: "{{ env_var('AZURE_TENANT_ID', '') }}"
+      client_id: "{{ env_var('AZURE_CLIENT_ID', '') }}"
+      client_secret: "{{ env_var('AZURE_CLIENT_SECRET', '') }}"
+      access_token: "{{ env_var('FABRIC_ACCESS_TOKEN', '') }}"
+      encrypt: true
+      trust_cert: false
+      threads: "{{ env_var('DBT_THREADS', '4') | int(4) }}"
+      retries: 1
+
     # dbt v2 (Rust Fusion engine, v2.0.19+/v2.0.20, built-in DuckDB 2.0.1 ADBC driver) for
     # standalone `dbt test` and pure-SQL table maintenance (`dbt run-operation maintain_tables`)
     # with zero Python packages. Loads the iceberg extension from core_nightly; on-run-start

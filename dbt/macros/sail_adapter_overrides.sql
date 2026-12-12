@@ -100,9 +100,16 @@
   {%- if temporary -%}
     {{ return(create_temporary_view(relation, compiled_code)) }}
   {%- endif -%}
-  {%- if language != 'sql' or config.get('file_format', validator=validation.any[basestring]) != 'iceberg' -%}
-    {{ exceptions.raise_compiler_error("sail_adapter_overrides: only SQL Iceberg tables, not " ~ relation) }}
+  {%- set fmt = config.get('file_format', validator=validation.any[basestring]) -%}
+  {%- if language != 'sql' or fmt not in ('iceberg', 'delta') -%}
+    {{ exceptions.raise_compiler_error("sail_adapter_overrides: only SQL Iceberg/Delta tables, not " ~ relation) }}
   {%- endif -%}
+  {%- if fmt == 'delta' -%}
+    create or replace table {{ relation }}
+    using delta
+    as
+    {{ compiled_code }}
+  {%- else -%}
   {%- set view = relation.identifier ~ '__dbt_ctas' -%}
   {%- do run_query('create or replace temporary view ' ~ view ~ ' as\n' ~ compiled_code) -%}
   {%- set columns = [] -%}
@@ -114,6 +121,7 @@
   {%- do run_query('drop table if exists ' ~ relation) -%}
   {%- do run_query('create table ' ~ relation ~ ' (' ~ columns | join(', ') ~ ') using iceberg') -%}
   insert into {{ relation }} select * from {{ view }}
+  {%- endif -%}
 {%- endmacro %}
 
 

@@ -29,12 +29,26 @@ on:
         type: boolean
         default: true
       engine:
-        description: 'Transformation engine for run_pipeline (download, tests and maintenance stay on DuckDB)'
+        description: 'Transformation engine for run_pipeline (fabricspark uses Fabric built-in Spark via Livy; dwh uses official dbt-fabric)'
         type: choice
         default: duckdb
         options:
           - duckdb
           - sail
+          - fabricspark
+          - dwh
+      spark_resource_profile:
+        description: 'For engine=fabricspark: Fabric Spark resource profile (readHeavyForPBI enables V-Order for Direct Lake)'
+        type: choice
+        default: readHeavyForPBI
+        options:
+          - readHeavyForPBI
+          - writeHeavy
+          - readHeavyForSpark
+      dwh_name:
+        description: 'For engine=dwh: existing Fabric Warehouse display name in the workspace'
+        required: false
+        default: 'nem_dwh'
       maintain:
         description: 'Run run_pipeline once with maintain=true (the load, then the table maintenance it does daily at 21:00 UTC) and wait for it'
         type: boolean
@@ -89,6 +103,8 @@ jobs:
       DOWNLOAD_LIMIT: ${{ (inputs.workspace_id || vars.TEST_WS_ID) == vars.WS_ID && '200' || '10' }}
       PROCESS_LIMIT: ${{ (inputs.workspace_id || vars.TEST_WS_ID) == vars.WS_ID && '300' || '10' }}
       ENGINE: ${{ inputs.engine }}
+      SPARK_RESOURCE_PROFILE: ${{ inputs.spark_resource_profile }}
+      DWH_NAME: ${{ inputs.dwh_name }}
       CLIENT_ID: ${{ (inputs.tenant_id || vars.LAKE_TENANT_ID) == vars.AZURE_TENANT_ID && vars.AZURE_CLIENT_ID || (inputs.tenant_id || vars.LAKE_TENANT_ID) == vars.LAKE_TENANT_ID && vars.LAKE_CLIENT_ID || '' }}
     steps:
       - name: Identity for the tenant

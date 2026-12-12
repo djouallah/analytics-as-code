@@ -25,9 +25,9 @@ on-run-start:
   # catalog in on-run-start because dbt v2 validates `database == 'memory'` for `:memory:` and
   # keeps REST attach options outside profiles.yml's `attach:` block.
   - "{% if execute and target.name == 'v2' %}ATTACH IF NOT EXISTS '{{ env_var('WAREHOUSE_PATH') }}' AS iceberg_catalog (TYPE iceberg, ENDPOINT '{{ env_var('ONELAKE_ENDPOINT') }}', TOKEN '{{ env_var('ONELAKE_TOKEN') }}', ACCESS_DELEGATION_MODE 'none', STAGE_CREATE_TABLES 0, SKIP_CREATE_TABLE_METADATA_UPDATES 1, DEFAULT_SCHEMA 'dbo'){% endif %}"
-  # Sail & Velox read the durable archive log parquet as a GLOBAL temporary view so landing
-  # facts and tests can read csv_archive_log.parquet directly without an Iceberg table.
-  - "{% if execute and target.type == 'spark' and flags.WHICH in ('run', 'build', 'retry', 'test') %}CREATE OR REPLACE GLOBAL TEMPORARY VIEW csv_archive_log USING parquet OPTIONS (path '{{ get_root_path() }}/csv_archive_log.parquet'){% endif %}"
+  # Sail, Velox & Fabric Spark read the durable archive log parquet as a GLOBAL temporary view so
+  # landing facts and tests can read csv_archive_log.parquet directly without an Iceberg table.
+  - "{% if execute and target.type in ('spark', 'fabricspark') and flags.WHICH in ('run', 'build', 'retry', 'test') %}CREATE OR REPLACE GLOBAL TEMPORARY VIEW csv_archive_log USING parquet OPTIONS (path '{{ get_root_path() }}/csv_archive_log.parquet'){% endif %}"
 
 # Environment contract (set by the workflows / a local shell):
 #   ONELAKE_TOKEN, ONELAKE_ENDPOINT, WAREHOUSE_PATH  -> profiles.yml (Iceberg attach) / dbt/runners/run_{sail,velox,polars}.py
@@ -51,12 +51,19 @@ models:
         +materialized: incremental
         +schema: landing
     spark:
-      +enabled: "{{ target.type == 'spark' }}"
-      +file_format: iceberg
+      +enabled: "{{ target.type in ('spark', 'fabricspark') }}"
+      +file_format: "{{ 'delta' if target.type == 'fabricspark' else 'iceberg' }}"
       dimensions:
         +schema: mart
       marts:
         +schema: landing
+    # Uncomment once T-SQL models are added under dbt/models/dwh/ (target: dwh / dbt-fabric):
+    # dwh:
+    #   +enabled: "{{ target.type == 'fabric' }}"
+    #   dimensions:
+    #     +schema: mart
+    #   marts:
+    #     +schema: landing
     polars:
       +enabled: "{{ target.type == 'polars' }}"
       dimensions:
