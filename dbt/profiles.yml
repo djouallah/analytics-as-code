@@ -111,3 +111,15 @@ iceberg_as_code:
             skip_create_table_metadata_updates: 1
             default_schema: dbo
       database: iceberg_catalog
+
+    # LakeSail (Rust Spark Connect, no JVM) via dbt-spark `method: session`, against the exact
+    # same OneLake Iceberg REST catalog (`iceberg_catalog`) and tables (`landing`/`mart`) as
+    # dev/prod. scripts/run_sail.py starts the in-process SparkConnectServer, attaches the
+    # OneLake catalog as default, sets spark.sql.session.timeZone = UTC and exports
+    # SPARK_REMOTE so dbt-spark's SparkSession.builder.getOrCreate() picks it up.
+    sail:
+      type: spark
+      method: session
+      host: localhost
+      schema: "{{ env_var('DBT_SCHEMA', 'mart') }}"
+      threads: 1

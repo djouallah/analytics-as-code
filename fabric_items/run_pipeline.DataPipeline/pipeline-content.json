@@ -28,6 +28,10 @@
             "process_limit": {
               "value": "10",
               "type": "string"
+            },
+            "engine": {
+              "value": "duckdb",
+              "type": "string"
             }
           }
         }

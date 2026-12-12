@@ -75,7 +75,7 @@
   {%- if ranges | length == 0 -%}
     {{ return(false) }}
   {%- endif -%}
-  {%- set n = run_query("SELECT COUNT(*) FROM (" ~ whole_days(ranges) ~ ")").rows[0][0] -%}
+  {%- set n = run_query("SELECT COUNT(*) FROM (" ~ whole_days(ranges) ~ ") AS w").rows[0][0] -%}
   {%- do log(this.identifier ~ ": " ~ n ~ " whole day(s) to write", info=True) -%}
   {{ return(n > 0) }}
 {%- endmacro %}

@@ -33,6 +33,13 @@ on:
         description: 'Once: add rooftop solar (units ROOFTOP_<region>) to fct_summary for all its history, and to the daily and hourly tables for what they hold'
         type: boolean
         default: false
+      engine:
+        description: 'Transformation engine (file download stays on DuckDB)'
+        type: choice
+        default: duckdb
+        options:
+          - duckdb
+          - sail
 
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
@@ -85,6 +92,9 @@ jobs:
           cache: pip
           cache-dependency-path: requirements.txt
       - run: pip install -r requirements.txt
+      - name: Install Sail packages
+        if: inputs.engine == 'sail'
+        run: pip install -r requirements-sail.txt
       - name: Cache DuckDB extensions
         # Extension binaries sit in a folder per duckdb version: a newer duckdb installs its own.
         uses: actions/cache@v4
@@ -111,14 +121,29 @@ jobs:
           REBUILD_TABLE: ${{ inputs.rebuild }}
         run: python scripts/rebuild_table.py
       - name: Process data
+        if: inputs.engine != 'sail'
         # The download, the landing facts and the two dimensions the mart tables are built
         # from. The mart tables are the next step.
         run: dbt ${{ inputs.debug && '--debug' || '' }} run --target prod --project-dir dbt --profiles-dir dbt --exclude tag:powerbi
       - name: Build the Power BI tables
+        if: inputs.engine != 'sail'
         # The mart tables (tag powerbi), built from the facts above: what the semantic model
         # reads, and so Power BI and the dashboard. A failure fails the job.
         timeout-minutes: ${{ inputs.backfill_rooftop && 85 || 45 }}
         # A block scalar: the --vars value holds ": ", which a plain YAML scalar cannot.
         run: >-
           dbt ${{ inputs.debug && '--debug' || '' }} run --target prod --project-dir dbt --profiles-dir dbt --select tag:powerbi
+          ${{ inputs.backfill_rooftop && '--vars "{backfill_rooftop: true}"' || '' }}
+      - name: Download AEMO files (DuckDB)
+        if: inputs.engine == 'sail'
+        # File download stays an independent DuckDB task; Sail runs the transformations below.
+        run: dbt ${{ inputs.debug && '--debug' || '' }} run --target prod --project-dir dbt --profiles-dir dbt --select stg_csv_archive_log
+      - name: Process data (Sail)
+        if: inputs.engine == 'sail'
+        run: python scripts/run_sail.py ${{ inputs.debug && '--debug' || '' }} run --exclude stg_csv_archive_log tag:powerbi
+      - name: Build the Power BI tables (Sail)
+        if: inputs.engine == 'sail'
+        timeout-minutes: ${{ inputs.backfill_rooftop && 85 || 45 }}
+        run: >-
+          python scripts/run_sail.py ${{ inputs.debug && '--debug' || '' }} run --select tag:powerbi
           ${{ inputs.backfill_rooftop && '--vars "{backfill_rooftop: true}"' || '' }}

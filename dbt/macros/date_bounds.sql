@@ -20,6 +20,10 @@
     {%- if target.name == 'ci' -%}
       SELECT CAST(MIN({{ column }}) AS VARCHAR), CAST(MAX({{ column }}) AS VARCHAR), 0
       FROM {{ relation }}
+    {%- elif target.type == 'spark' -%}
+      {#- Sail 0.8.0 answers MIN/MAX directly from Iceberg manifest metadata without scanning data files. -#}
+      SELECT CAST(MIN({{ column }}) AS STRING), CAST(MAX({{ column }}) AS STRING), 0
+      FROM {{ relation }}
     {%- else -%}
       SELECT
         CAST(MIN(lo) AS VARCHAR), CAST(MAX(hi) AS VARCHAR),

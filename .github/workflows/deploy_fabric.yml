@@ -28,6 +28,13 @@ on:
         description: 'Data: lakehouse, notebook, pipeline (runs it once)'
         type: boolean
         default: true
+      engine:
+        description: 'Transformation engine for run_pipeline (download, tests and maintenance stay on DuckDB)'
+        type: choice
+        default: duckdb
+        options:
+          - duckdb
+          - sail
       maintain:
         description: 'Run run_pipeline once with maintain=true (the load, then the table maintenance it does daily at 21:00 UTC) and wait for it'
         type: boolean
@@ -81,6 +88,7 @@ jobs:
       # a few on a test workspace.
       DOWNLOAD_LIMIT: ${{ (inputs.workspace_id || vars.TEST_WS_ID) == vars.WS_ID && '200' || '10' }}
       PROCESS_LIMIT: ${{ (inputs.workspace_id || vars.TEST_WS_ID) == vars.WS_ID && '300' || '10' }}
+      ENGINE: ${{ inputs.engine }}
       CLIENT_ID: ${{ (inputs.tenant_id || vars.LAKE_TENANT_ID) == vars.AZURE_TENANT_ID && vars.AZURE_CLIENT_ID || (inputs.tenant_id || vars.LAKE_TENANT_ID) == vars.LAKE_TENANT_ID && vars.LAKE_CLIENT_ID || '' }}
     steps:
       - name: Identity for the tenant

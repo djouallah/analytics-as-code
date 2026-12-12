@@ -63,9 +63,9 @@ REPO = Path(__file__).resolve().parent.parent
 ITEMS = REPO / "fabric_items"
 LAKEHOUSE, PIPELINE, TEST_PIPELINE = "nem", "run_pipeline", "test_pipeline"
 PROJECT = "Files/project"
-# What the `run` notebook needs of the repo: the dbt project (dbt/), the pins it installs, and
-# the table maintenance script.
-UPLOADED = ["dbt", "requirements.txt", "scripts/maintain.py"]
+# What the `run` notebook needs of the repo: the dbt project (dbt/), the pins it installs,
+# the Sail runner, and the table maintenance script.
+UPLOADED = ["dbt", "requirements.txt", "requirements-sail.txt", "scripts/maintain.py", "scripts/run_sail.py"]
 MODEL = "semantic_model/ossie.yaml"
 
 WS = os.environ["WS_ID"]
@@ -107,7 +107,7 @@ def publish():
         content = items / f"{PIPELINE}.DataPipeline" / "pipeline-content.json"
         pipeline = json.loads(content.read_text(encoding="utf-8"))
         parameters = pipeline["properties"]["activities"][0]["typeProperties"]["parameters"]
-        for name in ("download_limit", "process_limit"):
+        for name in ("download_limit", "process_limit", "engine"):
             value = os.environ.get(name.upper())
             if value:
                 parameters[name]["value"] = value
