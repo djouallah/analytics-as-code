@@ -71,8 +71,8 @@ python -m unittest discover -s ingestion -p "test_ingest.py" -v</code></pre>
     <h2><span class="step-badge">Step 4</span><br>Let AI Generate SQL &amp; Run on a Local Engine</h2>
     <p>
       SQL has a small execution blast radius and a closed vocabulary you can actually read when debugging (unlike open-ended
-      Python / DataFrame abstractions). Validate the full DAG locally in seconds on DuckDB, Polars, or LakeSail at $0 Fabric CU
-      (this repo's <code>ci</code> target uses DuckDB):
+      Python / DataFrame abstractions). Validate the full DAG locally in seconds on DuckDB, Polars, or LakeSail with no Fabric compute CU
+      (offline <code>ci</code> uses local files; hitting a OneLake dev Lakehouse from your laptop still pays OneLake storage transaction CUs):
     </p>
     <pre><code>python ingestion/ingest.py
 DBT_DUCKDB_PATH=ci.duckdb dbt build --target ci --project-dir dbt --profiles-dir dbt</code></pre>
@@ -110,7 +110,7 @@ python -m unittest discover -s catalog -p "test_*.py" -v</code></pre>
       <a href="https://github.com/djouallah/analytics-as-code/blob/main/semantic_model/ossie.yaml"><code>semantic_model/ossie.yaml</code></a>.
       Unlike static PBIP/TMDL linters (structure only) or Windows Power BI Desktop,
       <strong><code>dax-sql</code> compiles and executes every DAX measure directly on <code>ci.duckdb</code></strong>
-      in seconds — zero Fabric capacity:
+      in seconds — no Power BI Desktop or Fabric compute needed:
     </p>
     <pre><code># Run all 63 measures x 4 filter contexts (252 checks) against local ci.duckdb:
 npm ci &amp;&amp; npm ci --prefix front_end/parity

@@ -78,7 +78,7 @@
   <!-- Fast Local Loop -->
   <rect x="64" y="342" width="412" height="196" rx="10" fill="#17261f" stroke="#69db7c" stroke-width="2.2"/>
   <rect x="330" y="354" width="132" height="24" rx="12" fill="#234232"/>
-  <text x="396" y="370" class="badge" fill="#8ce99a">SECONDS · $0 CU</text>
+  <text x="396" y="370" class="badge" fill="#8ce99a">SECONDS · LOCAL</text>
   <text x="84" y="373" class="tl">Fast Local Test Loop</text>
 
   <text x="84" y="406" class="sl">• Python ingestion unit tests (offline)</text>

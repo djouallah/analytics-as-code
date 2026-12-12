@@ -1,7 +1,7 @@
 // =============================================================================
 // test_ossie_measures.mjs — compile & execute every DAX measure in an Apache Ossie
 // semantic model locally against a DuckDB database (e.g. `ci.duckdb` right after
-// `dbt build --target ci`) using dax-sql — zero Power BI Desktop, zero Fabric CU.
+// `dbt build --target ci`) using dax-sql — no Power BI Desktop or Fabric compute needed.
 // =============================================================================
 //   node semantic_model/scripts/test_ossie_measures.mjs --db ci.duckdb
 //   node semantic_model/scripts/test_ossie_measures.mjs --db ci.duckdb --measure "Generation MWh" --show-sql

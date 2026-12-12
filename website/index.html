@@ -38,7 +38,7 @@
 
     <figure class="diagram">
       <img src="workflow.svg" alt="Workflow: Local laptop VS Code dev with Git, AI agent, and local engine (DuckDB, Polars, LakeSail) -> Solo dev deploys directly from laptop via az login + fab deploy, or teams route through PR gates and OIDC to Microsoft Fabric">
-      <figcaption>Develop locally in VS Code with Git (seconds, $0 CU) — solo developers can publish straight from a laptop without GitHub; teams add PR gates and zero-secret OIDC.</figcaption>
+      <figcaption>Develop locally in VS Code with Git (no Fabric compute CU; OneLake dev runs only pay OneLake storage transaction CUs) — solo developers can publish straight from a laptop without GitHub; teams add PR gates and zero-secret OIDC.</figcaption>
     </figure>
 
     <h2 class="no-rule">Core Principles</h2>
@@ -57,7 +57,7 @@
       </div>
       <div class="card">
         <h3>4. Fast local test loop</h3>
-        <p>Run Python ingestion unit tests, local dbt builds on an embedded/local engine (DuckDB, Polars, LakeSail, etc. — e.g. <code>dbt build --target ci</code>), and headless DAX measure checks via <code>dax-sql</code> — zero Power BI Desktop, zero Fabric CU.</p>
+        <p>Run Python ingestion unit tests, local dbt builds on an embedded/local engine (DuckDB, Polars, LakeSail, etc. — e.g. <code>dbt build --target ci</code>), and headless DAX measure checks via <code>dax-sql</code> — no Power BI Desktop or Fabric compute CU (against OneLake dev, you only pay OneLake storage transaction CUs).</p>
       </div>
       <div class="card">
         <h3>5. Direct Lake Parquet layout</h3>

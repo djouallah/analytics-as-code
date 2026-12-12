@@ -54,7 +54,7 @@ Do **not** write transformation SQL until tests exist and have been reviewed:
    - Treat `unique` / `not_null` / `accepted_values` as a baseline only — they miss semantic bugs like duplicate business events with distinct transaction IDs.
    - Encode every rule from `spec.md` as a custom SQL assertion returning 0 rows: accounting identities, sign/scale bounds, deduplication invariants, freshness checks, and cross-grain reconciliations.
 3. **Semantic-model & DAX measure tests (offline first via `dax-sql` + DuckDB):**
-   - Compile and execute every `dialect: DAX` measure in `semantic_model/ossie.yaml` headlessly against local `ci.duckdb` right after `dbt build --target ci` — zero Power BI Desktop, zero Fabric CU:
+   - Compile and execute every `dialect: DAX` measure in `semantic_model/ossie.yaml` headlessly against local `ci.duckdb` right after `dbt build --target ci` — no Power BI Desktop or Fabric compute needed (note: running a local engine against a OneLake DEV Lakehouse still incurs OneLake storage transaction CUs):
      ```bash
      node semantic_model/scripts/test_ossie_measures.mjs --db ci.duckdb
      # Inspect generated SQL for one measure:
