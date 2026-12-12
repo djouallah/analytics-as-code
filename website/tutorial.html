@@ -15,7 +15,7 @@
         <a href="./">Overview</a>
         <a href="architecture.html">Architecture</a>
         <a class="active" href="tutorial.html">Tutorial</a>
-        <a href="bugs.html">Platform Gaps</a>
+        <a href="bugs.html">Improvements</a>
         <a href="https://nemtracker.github.io/" target="_blank" rel="noopener">Live Dashboard ↗</a>
         <a href="https://github.com/djouallah/analytics-as-code" target="_blank" rel="noopener">GitHub ↗</a>
       </nav>
@@ -132,7 +132,7 @@ node semantic_model/scripts/test_ossie_measures.mjs --db ci.duckdb --measure "Ge
       Then publish to Fabric via
       <a href="https://github.com/djouallah/analytics-as-code/blob/main/semantic_model/scripts/deploy_model.py"><code>semantic_model/scripts/deploy_model.py</code></a>:
       <code>--mode tmsl</code> for Service Principals / Warehouses / full <code>POWER_BI</code> extensions, or
-      <code>--mode semantic-view</code> for Fabric's native Semantic Views REST API (note the current SP licensing preview bug in <a href="bugs.html">Platform Gaps</a>).
+      <code>--mode semantic-view</code> for Fabric's native Semantic Views REST API (note the current SP preview limitation in <a href="bugs.html">Improvements</a>).
     </p>
 
     <h2 id="step-7"><span class="step-badge">Step 7 · Ship &amp; Operate</span><br>Deploy to Fabric (Solo Laptop or Team CI/CD) &amp; Gate Refresh</h2>
@@ -159,7 +159,7 @@ WS_ID=&lt;workspace-guid&gt; python fabric/deploy.py data model schedule</code><
 
     <nav class="page-flow" aria-label="Reading path">
       <a class="button" href="architecture.html">← Back: Architecture</a>
-      <a class="button primary" href="bugs.html">Next: Live-Verified Platform Gaps →</a>
+      <a class="button primary" href="bugs.html">Next: Platform Improvements →</a>
     </nav>
   </main>
 
@@ -168,7 +168,7 @@ WS_ID=&lt;workspace-guid&gt; python fabric/deploy.py data model schedule</code><
       <div class="footer-links">
         <a href="./">Overview</a>
         <a href="architecture.html">Architecture</a>
-        <a href="bugs.html">Platform Gaps</a>
+        <a href="bugs.html">Improvements</a>
         <a href="https://github.com/djouallah/analytics-as-code">GitHub</a>
       </div>
       <span>MIT License · Analytics as Code</span>

@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Platform Gaps — Analytics as Code</title>
-  <meta name="description" content="Live-verified Microsoft Fabric, fabric-cli, and open-format ecosystem gaps encountered building analytics-as-code.">
+  <title>Improvements — Analytics as Code</title>
+  <meta name="description" content="Opportunities to improve Microsoft Fabric, fabric-cli, and the open-format ecosystem encountered while building analytics-as-code.">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -15,7 +15,7 @@
         <a href="./">Overview</a>
         <a href="architecture.html">Architecture</a>
         <a href="tutorial.html">Tutorial</a>
-        <a class="active" href="bugs.html">Platform Gaps</a>
+        <a class="active" href="bugs.html">Improvements</a>
         <a href="https://nemtracker.github.io/" target="_blank" rel="noopener">Live Dashboard ↗</a>
         <a href="https://github.com/djouallah/analytics-as-code" target="_blank" rel="noopener">GitHub ↗</a>
       </nav>
@@ -23,17 +23,17 @@
   </header>
 
   <main class="wrap">
-    <h1>Identified Platform &amp; Ecosystem Gaps</h1>
+    <h1>Platform &amp; Ecosystem Improvements</h1>
     <p class="lead">
-      Every limitation below was hit and reproduced on real Fabric capacities while building this stack.
+      High-impact improvements identified while running this stack on live Microsoft Fabric capacities.
       Tracked in Git at <a href="https://github.com/djouallah/analytics-as-code/blob/main/doc/BUGS.md"><code>doc/BUGS.md</code></a>.
     </p>
 
     <div class="callout warn">
       <p>
-        <strong>#1 CI/CD gap in Microsoft Fabric today:</strong> No OIDC federation between a
-        <strong>Fabric Workspace Identity</strong> and GitHub. Teams still have to request separate Entra App Registrations
-        from central IT instead of trusting a GitHub repo directly from their Workspace Identity.
+        <strong>#1 CI/CD improvement for Microsoft Fabric:</strong> Support OIDC federation between a
+        <strong>Fabric Workspace Identity</strong> and GitHub, so teams can run zero-secret CI/CD without requesting
+        separate Entra App Registrations from central IT.
       </p>
     </div>
 
