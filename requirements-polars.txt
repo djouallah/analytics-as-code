@@ -3,4 +3,4 @@
 # in SQL, spilling streaming group-by/window, and Iceberg manifest min/max pruning.
 dbt-core==1.12.5
 dbt-polars[iceberg]==0.6.1
-polars>=2.2.0
+polars[iceberg]>=2.2.0

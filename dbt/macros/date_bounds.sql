@@ -48,7 +48,7 @@
   {%- set elapsed = (modules.datetime.datetime.now() - started).total_seconds() -%}
   {%- do log(relation.identifier ~ "." ~ column ~ ": " ~ lo ~ " .. " ~ hi ~ " (" ~ "%.1f" | format(elapsed) ~ "s)", info=True) -%}
   {%- set parse = modules.datetime.datetime.strptime -%}
-  {{ return((parse(lo, '%Y-%m-%d').date() if lo else none, parse(hi, '%Y-%m-%d').date() if hi else none)) }}
+  {{ return((parse((lo | string)[:10], '%Y-%m-%d').date() if lo else none, parse((hi | string)[:10], '%Y-%m-%d').date() if hi else none)) }}
 {%- endmacro %}
 
 {#-- The SQL of a range list [(from, to), ...] on a column: from inclusive, to exclusive,

@@ -6,8 +6,8 @@
 ) }}
 
 {%- set cal_min, cal_max = date_bounds(this, 'date') if is_incremental() else (none, none) %}
-{%- set horizon_str = run_query("SELECT CAST(CURRENT_DATE + INTERVAL 2 YEAR AS VARCHAR)").rows[0][0] if cal_max else none %}
-{%- set horizon = modules.datetime.datetime.strptime(horizon_str[:10], '%Y-%m-%d').date() if horizon_str else none %}
+{%- set horizon_val = run_query("SELECT CAST(CURRENT_DATE + INTERVAL 2 YEAR AS VARCHAR)").rows[0][0] if cal_max else none %}
+{%- set horizon = modules.datetime.datetime.strptime((horizon_val | string)[:10], '%Y-%m-%d').date() if horizon_val else none %}
 
 {% if cal_max and horizon and cal_max >= horizon %}
 {{ nothing_to_do() }}
