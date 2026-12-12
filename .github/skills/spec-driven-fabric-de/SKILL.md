@@ -84,21 +84,15 @@ Direct Lake transcodes **1 Parquet row group → 1 VertiPaq segment**. Enforce t
 ## Step 5: One Semantic Model in Apache Ossie
 
 - Define tables, keys, relationships, and measures **once** in `semantic_model/ossie.yaml`.
-- Compile and publish directly to Power BI Direct Lake (Lakehouse or Warehouse) via `semantic_model/scripts/deploy_model.py`:
+- **Preferred (Lakehouse): Fabric's native Semantic Views REST API** (`--mode semantic-view`) — uploads `ossie.yaml` to `<lakehouse>/Context/Semantic Views/<view>/` and calls `POST /v1/workspaces/{ws}/lakehouses/{lh}/semanticViews/{view}/publish?beta=true` (zero Node, zero `model.bim`, zero `fabric-cicd`):
   ```bash
-  # Dry-run locally to verify .platform + model.bim:
   python semantic_model/scripts/deploy_model.py \
+    --mode semantic-view \
     --ossie semantic_model/ossie.yaml \
     --workspace <ws-guid> \
-    --lakehouse <lh-guid> \
-    --dry-run /tmp/out_model
-
-  # Publish (use --warehouse <wh-guid> for Direct Lake on Warehouse; add --refresh to trigger refresh):
-  python semantic_model/scripts/deploy_model.py \
-    --ossie semantic_model/ossie.yaml \
-    --workspace <ws-guid> \
-    --lakehouse <lh-guid> --refresh
+    --lakehouse <lh-guid>
   ```
+- **Fallback (Warehouse, or Git-connected / private-link workspaces during preview):** `--mode tmsl` compiles `ossie.yaml` → `model.bim` via `ossie_to_bim.mjs` and publishes via `fabric-cicd` (supports `--warehouse <wh-guid>`, `--refresh`, and `--dry-run <dir>`).
 
 ---
 
@@ -123,4 +117,5 @@ Direct Lake transcodes **1 Parquet row group → 1 VertiPaq segment**. Enforce t
 | **Fabric Warehouse (`dwh`)** | Official `dbt-fabric` uses pure-Python `mssql-python` (no ODBC needed), but Warehouse writes many smaller Parquet files (~2M-row row groups) with no custom sort/RG control. | Keep default V-Order enabled (`ALTER DATABASE ... SET VORDER = OFF` is irreversible) and document the Direct Lake layout trade-off. |
 | **`microsoft/fabric-cli` (`fab`)** | `#317`: `fab cp -r` fails on local dirs (no `fab sync`). `#316`: `fab job run-sch` twice creates duplicate enabled schedules. `#198`: missing `--wait`/`--json`. | Upload project trees via `azure-storage-file-datalake` (`fabric/deploy.py`), and `PATCH` schedules via Fabric REST API (or inspect `run-list --schedule` first). |
 | **DuckDB Iceberg** | `duckdb/duckdb-iceberg#1606`: `write.parquet.row-groups-per-file` is a no-op (rotates only by `write.target-file-size-bytes`). `#1842`: orphan removal does not delete on Azure/OneLake yet. | Size files via `write.target-file-size-bytes`; skip Azure orphan deletes in `maintain.py` until fixed upstream; verify Polars/Sail `write.parquet.*` support per release. |
+| **Fabric Semantic Views API (preview)** | `POST .../semanticViews/{view}/publish?beta=true` compiles Ossie YAML natively, but preview blocks Lakehouses in Git-connected, deployment-pipeline, or private-link workspaces, and does not cover Warehouses. | Use `--mode semantic-view` by default on standalone Lakehouses (zero Node/`model.bim`/`fabric-cicd`), and `--mode tmsl` as fallback for Warehouses or Git-connected workspaces. |
 | **Power BI & Fabric Apps SP Auth** | Power BI REST `executeQueries` returns 401 to Service Principals on Direct Lake SSO models. `microsoft/rayfin#89`: Fabric App backend functions return 500 when owned by a Service Principal. | Query DAX over XMLA (ADOMD.NET) in CI (`check_model.py`, `parity_model.py`); deploy function-backed Fabric Apps from an interactive owner login until resolved. |

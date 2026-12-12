@@ -126,10 +126,11 @@ jobs:
         with:
           path: ~/.duckdb/extensions
           key: duckdb-ext-${{ runner.os }}-${{ hashFiles('dbt/requirements/duckdb.txt') }}
-      - name: Unit tests for ingestion & catalog layout
+      - name: Unit tests for ingestion, catalog layout & semantic model publish
         run: |
           python -m unittest discover -s ingestion -p "test_ingest.py" -v
           python -m unittest discover -s catalog -p "test_*.py" -v
+          python -m unittest discover -s semantic_model/scripts -p "test_*.py" -v
       - name: Build, test and publish docs
         env:
           DBT_DUCKDB_PATH: ci.duckdb

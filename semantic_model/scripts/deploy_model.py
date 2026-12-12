@@ -1,27 +1,32 @@
 """Publish an Apache Ossie semantic model (`ossie.yaml`) to a Microsoft Fabric workspace as a
 Power BI Direct Lake SemanticModel item.
 
-    # Default (reads semantic_model/ossie.yaml, WS_ID, LH_ID or WH_ID from env):
-    python semantic_model/scripts/deploy_model.py
+Two publish modes:
 
-    # Standalone CLI for any Ossie YAML targeting a Fabric Lakehouse or Warehouse:
+  1. Native Fabric Semantic Views REST API (`--mode semantic-view`, Lakehouse):
+     Uploads the Ossie YAML to `<lakehouse>/Context/Semantic Views/<view>/` and calls
+       POST https://api.fabric.microsoft.com/v1/workspaces/{ws}/lakehouses/{lh}/semanticViews/{view}/publish?beta=true
+     Fabric itself validates the YAML against the lakehouse, compiles TMDL into
+     `SystemContext/Semantic Views/<view>/`, and creates or updates the read-only Direct Lake
+     semantic model — zero Node, zero `model.bim`, zero `fabric-cicd`.
+     (Preview constraints: requires a Lakehouse in a workspace not connected to Git,
+     deployment pipelines, Power Platform solutions, or workspace-level private links.)
+
+  2. TMSL via `fabric-cicd` (`--mode tmsl`, default for Warehouse or Git-connected workspaces):
+     Converts Ossie YAML -> `model.bim` via `semantic_model/scripts/ossie_to_bim.mjs` and
+     publishes via `fabric-cicd`.
+
+Examples:
+    # Native Fabric Semantic Views REST API (no Node / no model.bim / no fabric-cicd):
     python semantic_model/scripts/deploy_model.py \\
-        --ossie path/to/model.yaml \\
-        --workspace <workspace-guid> \\
-        --lakehouse <lakehouse-guid> \\   # or --warehouse <warehouse-guid>
-        [--name custom_name] [--refresh] [--dry-run ./out_item]
+        --mode semantic-view \\
+        --ossie semantic_model/ossie.yaml \\
+        --workspace <workspace-guid> --lakehouse <lakehouse-guid>
 
-How it works:
-  1. Converts the Ossie YAML to TMSL (`model.bim`) via `semantic_model/scripts/ossie_to_bim.mjs`
-     (dax-sql/formats/ossie.js).
-  2. Writes a valid Fabric SemanticModel item folder (`.platform`, `definition.pbism`, `model.bim`)
-     with `{WS_ID}` and `{LH_ID}` substituted for the target workspace and Lakehouse/Warehouse
-     (Direct Lake on OneLake uses the exact same OneLake URL pattern for both).
-  3. Publishes the item via `fabric-cicd` (or writes it to `--dry-run <dir>` without calling Fabric).
-  4. Optionally triggers and waits for a Power BI REST refresh (`--refresh`).
-
-Needs `az login` (azure/login on CI) as an identity that can create items in the workspace,
-and node with `npm ci` at repo root (`yaml`, `dax-sql`) for `ossie_to_bim.mjs`.
+    # TMSL via fabric-cicd (Lakehouse or Warehouse):
+    python semantic_model/scripts/deploy_model.py \\
+        --mode tmsl --ossie semantic_model/ossie.yaml \\
+        --workspace <workspace-guid> --warehouse <warehouse-guid> [--refresh] [--dry-run ./out]
 """
 
 from __future__ import annotations
@@ -32,17 +37,160 @@ import os
 import subprocess
 import tempfile
 import time
+import urllib.error
+import urllib.parse
 import urllib.request
 import uuid
 from pathlib import Path
 
-import yaml  # fabric-cicd / PyYAML
+import yaml  # PyYAML
 
 REPO = Path(__file__).resolve().parents[2]
 DEFAULT_OSSIE = REPO / "semantic_model" / "ossie.yaml"
 # Fixed logicalId for this repo's `nem` model so fabric-cicd updates the existing item in place.
 DEFAULT_NEM_LOGICAL_ID = "d0f250b0-e001-44ac-91d8-48faea5ec2ed"
+FABRIC_API = "https://api.fabric.microsoft.com/v1"
 PBI_API = "https://api.powerbi.com/v1.0/myorg"
+
+
+def diagnostic_line(d: dict) -> str:
+    """Format one Fabric Semantic View diagnostic with file/line/semanticPath."""
+    src = d.get("source") or {}
+    at = ""
+    if src.get("path"):
+        parts = [src["path"]]
+        if (src.get("start") or {}).get("line"):
+            parts.append(f"line {src['start']['line']}")
+        if src.get("semanticPath"):
+            parts.append(src["semanticPath"])
+        at = f"({', '.join(parts)})"
+    args_str = json.dumps(d["messageArguments"]) if d.get("messageArguments") else ""
+    return " ".join(p for p in (d.get("severity"), d.get("code"), d.get("message"), at, args_str) if p)
+
+
+def _extract_diagnostics(body: dict | str | None) -> list[str]:
+    if not isinstance(body, dict):
+        return []
+    out: list[str] = []
+    for m in body.get("moreDetails") or []:
+        msg = m.get("message") if isinstance(m, dict) else None
+        if not msg:
+            continue
+        try:
+            parsed = json.loads(msg)
+            diags = parsed.get("diagnostics") if isinstance(parsed, dict) else None
+            if diags:
+                out.extend(diagnostic_line(d) for d in diags)
+                continue
+        except (ValueError, TypeError):
+            pass
+        out.append(str(msg))
+    return out
+
+
+def upload_semantic_view_yaml(workspace: str, lakehouse: str, view_name: str, ossie_path: Path) -> str:
+    """Upload Ossie YAML into OneLake `<lakehouse>/Context/Semantic Views/<view_name>/<filename>`."""
+    from azure.identity import AzureCliCredential
+    from azure.storage.filedatalake import DataLakeServiceClient
+
+    remote_path = f"{lakehouse}/Context/Semantic Views/{view_name}/{ossie_path.name}"
+    client = DataLakeServiceClient(
+        "https://onelake.dfs.fabric.microsoft.com",
+        credential=AzureCliCredential(),
+    ).get_file_system_client(workspace)
+    client.get_file_client(remote_path).upload_data(ossie_path.read_bytes(), overwrite=True)
+    print(f"uploaded {ossie_path.name} -> {remote_path}")
+    return remote_path
+
+
+def publish_semantic_view(
+    workspace: str,
+    lakehouse: str,
+    view_name: str,
+    token: str | None = None,
+    api_base: str = FABRIC_API,
+    poll_interval_s: float = 3.0,
+    max_polls: int = 100,
+    http_request=None,
+) -> dict:
+    """Call Fabric's native Semantic Views publish REST API (`?beta=true`).
+
+    Handles synchronous 200 responses, 202 long-running operations, and structured compiler
+    diagnostics from `moreDetails`. Returns `{"model_id": ..., "warnings": [...]}`.
+    """
+    if not token:
+        token = os.environ.get("FABRIC_TOKEN")
+    if not token:
+        from azure.identity import AzureCliCredential
+        token = AzureCliCredential().get_token("https://api.fabric.microsoft.com/.default").token
+
+    def default_request(method: str, url: str) -> tuple[int, dict, str]:
+        headers = {"Authorization": f"Bearer {token}"}
+        if method == "POST":
+            headers["Content-Length"] = "0"
+        req = urllib.request.Request(url, method=method, data=b"" if method == "POST" else None, headers=headers)
+        try:
+            with urllib.request.urlopen(req, timeout=300) as r:
+                hdrs = {k.lower(): v for k, v in r.headers.items()}
+                return r.status, hdrs, r.read().decode("utf-8", errors="replace")
+        except urllib.error.HTTPError as e:
+            hdrs = {k.lower(): v for k, v in e.headers.items()}
+            return e.code, hdrs, e.read().decode("utf-8", errors="replace")
+
+    send = http_request or default_request
+    url = (
+        f"{api_base}/workspaces/{workspace}/lakehouses/{lakehouse}"
+        f"/semanticViews/{urllib.parse.quote(view_name, safe='')}/publish?beta=true"
+    )
+    status, headers, raw = send("POST", url)
+    try:
+        body = json.loads(raw) if raw else {}
+    except ValueError:
+        body = raw
+
+    if status == 202:
+        op_url = headers.get("location")
+        if not op_url and headers.get("x-ms-operation-id"):
+            op_url = f"{api_base}/operations/{headers['x-ms-operation-id']}"
+        if not op_url:
+            raise RuntimeError(f"Fabric returned 202 publishing {view_name} with no Location or x-ms-operation-id")
+        for _ in range(max_polls):
+            wait_s = float(headers.get("retry-after") or poll_interval_s)
+            if wait_s > 0:
+                time.sleep(wait_s)
+            p_status, headers, p_raw = send("GET", op_url)
+            p_body = json.loads(p_raw) if p_raw else {}
+            if p_status >= 400:
+                raise RuntimeError(f"Polling publish of {view_name} failed (HTTP {p_status}): {p_raw[:500]}")
+            state = p_body.get("status")
+            if state == "Succeeded":
+                return {"model_id": None, "warnings": []}
+            if state in ("Failed", "Cancelled"):
+                err = p_body.get("error") or p_body
+                diags = _extract_diagnostics(err if isinstance(err, dict) else {})
+                why = "\n".join(diags) if diags else json.dumps(err)
+                raise RuntimeError(f"Fabric did not publish {view_name} ({state}): {why}")
+        raise RuntimeError(f"Timed out waiting for Fabric to publish semantic view {view_name}")
+
+    if not (200 <= status < 300):
+        diags = _extract_diagnostics(body)
+        if isinstance(body, dict) and body.get("errorCode") == "DuplicateDatasetNamesInWorkspace":
+            why = (
+                f"workspace {workspace} has more than one semantic model named {view_name}; "
+                f"delete duplicates and keep the one named in SystemContext/Semantic Views/{view_name}/metadata.json"
+            )
+        elif diags:
+            why = "\n".join(diags)
+        elif isinstance(body, dict):
+            why = body.get("message") or body.get("errorCode") or f"HTTP {status}"
+        else:
+            why = str(body) or f"HTTP {status}"
+        raise RuntimeError(f"Fabric did not publish {view_name} (HTTP {status}): {why}")
+
+    model_id = ((body.get("semanticModel") or {}).get("id")) if isinstance(body, dict) else None
+    raw_warnings = (body.get("warnings") or []) if isinstance(body, dict) else []
+    warnings = [w if isinstance(w, str) else diagnostic_line(w) for w in raw_warnings]
+    return {"model_id": model_id, "warnings": warnings}
 
 
 def build_platform(display_name: str, logical_id: str) -> dict:
@@ -135,14 +283,21 @@ def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(
         description="Publish an Apache Ossie semantic model (ossie.yaml) to Microsoft Fabric."
     )
+    parser.add_argument(
+        "--mode",
+        choices=("semantic-view", "tmsl"),
+        default=os.environ.get("PUBLISH_MODE", "tmsl"),
+        help="semantic-view: native Fabric Semantic Views REST API (no Node/model.bim); tmsl: ossie_to_bim + fabric-cicd",
+    )
     parser.add_argument("--ossie", default=str(DEFAULT_OSSIE), help="Path to Ossie YAML file")
     parser.add_argument("--workspace", default=os.environ.get("WS_ID"), help="Fabric workspace GUID (default: $WS_ID)")
     parser.add_argument("--lakehouse", default=os.environ.get("LH_ID"), help="Fabric lakehouse GUID (default: $LH_ID)")
     parser.add_argument("--warehouse", default=os.environ.get("WH_ID"), help="Fabric warehouse GUID (Direct Lake on Warehouse; overrides --lakehouse)")
-    parser.add_argument("--name", default=None, help="Override displayName (default: ossie.yaml name)")
-    parser.add_argument("--logical-id", default=None, help="Override Fabric item logicalId")
+    parser.add_argument("--name", default=None, help="Override displayName / semantic view folder name (default: ossie.yaml name)")
+    parser.add_argument("--logical-id", default=None, help="Override Fabric item logicalId (tmsl mode)")
+    parser.add_argument("--skip-upload", action="store_true", help="semantic-view mode: call publish without re-uploading YAML")
     parser.add_argument("--refresh", action="store_true", help="Refresh the semantic model after publishing")
-    parser.add_argument("--dry-run", metavar="DIR", help="Write generated Fabric item into DIR without publishing")
+    parser.add_argument("--dry-run", metavar="DIR", help="tmsl mode: write generated Fabric item into DIR without publishing")
     args = parser.parse_args([] if argv is None and __name__ != "__main__" else argv)
 
     ossie_path = Path(args.ossie).resolve()
@@ -150,6 +305,21 @@ def main(argv: list[str] | None = None) -> None:
     target_item_id = args.warehouse or args.lakehouse
     if not workspace or not target_item_id:
         raise SystemExit("Both --workspace (or WS_ID) and --lakehouse/--warehouse (or LH_ID/WH_ID) are required")
+
+    if args.mode == "semantic-view":
+        if args.warehouse:
+            raise SystemExit("--mode semantic-view targets a Lakehouse (--lakehouse); use --mode tmsl for a Warehouse")
+        doc = yaml.safe_load(ossie_path.read_text(encoding="utf-8"))
+        view_name = args.name or doc["name"]
+        if not args.skip_upload:
+            upload_semantic_view_yaml(workspace, target_item_id, view_name, ossie_path)
+        result = publish_semantic_view(workspace, target_item_id, view_name)
+        print(f"published Semantic View {view_name!r} -> model_id={result['model_id']}")
+        for w in result["warnings"]:
+            print(f"::warning::{w}")
+        if args.refresh:
+            refresh_model(workspace, view_name)
+        return
 
     if args.dry_run:
         out_dir = Path(args.dry_run).resolve()

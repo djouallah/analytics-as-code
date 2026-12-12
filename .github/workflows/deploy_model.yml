@@ -27,6 +27,13 @@ on:
         description: "Publish and refresh the model first (off: only the checks, on the model as deployed; a missing one is published)"
         type: boolean
         default: true
+      publish_mode:
+        description: "semantic-view: Fabric native Semantic Views REST API from ossie.yaml (beta); tmsl: ossie_to_bim + fabric-cicd"
+        type: choice
+        default: semantic-view
+        options:
+          - semantic-view
+          - tmsl
       parity:
         description: "Power BI parity: ask the deployed model the page's queries (it costs the capacity's CU)"
         type: boolean
@@ -65,7 +72,7 @@ jobs:
         with:
           python-version: "3.11"
       # Pinned exactly, like every other version here (AGENTS.md, version policy).
-      - run: pip install -q "fabric-cicd==1.3.0" "pythonnet==3.1.0"
+      - run: pip install -q "fabric-cicd==1.3.0" "azure-storage-file-datalake==12.26.0" "pythonnet==3.1.0"
       - uses: actions/setup-node@v4
         with:
           node-version: "24"
@@ -116,6 +123,8 @@ jobs:
           fi
       - name: Publish the model
         if: inputs.publish || env.PUBLISH == 'true'
+        env:
+          PUBLISH_MODE: ${{ inputs.publish_mode || 'semantic-view' }}
         run: python semantic_model/scripts/deploy_model.py
       - name: Mint Power BI token
         run: |
