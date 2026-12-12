@@ -186,6 +186,5 @@ jobs:
         # against the same question of the DAX page (front_end/shared/queries/dax), over the
         # dashboard's files: the same rows. The parity holds the DAX page's to the model, so
         # this holds the SQL page's to it too. A changed measure that the SQL page does not
-        # follow fails here. It asks the model nothing, so it always runs.
-        if: ${{ !cancelled() }}
+        # follow fails here. It asks the model nothing, so it always runs when earlier steps pass.
         run: cd front_end/parity && node sql_page.mjs "$RUNNER_TEMP/data"

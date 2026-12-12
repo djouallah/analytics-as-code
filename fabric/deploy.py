@@ -103,8 +103,11 @@ def item(kind, name):
 
 
 def publish():
-    """fabric/items/, with run_pipeline's limits set from DOWNLOAD_LIMIT/PROCESS_LIMIT."""
-    from fabric_cicd import FabricWorkspace, publish_all_items
+    """Publish fabric/items/ via `fab deploy --config` (ms-fabric-cli), with run_pipeline's
+    parameters set from DOWNLOAD_LIMIT/PROCESS_LIMIT/ENGINE/SPARK_RESOURCE_PROFILE/DWH_NAME."""
+    import yaml
+
+    fab = shutil.which("fab") or "fab"
     with tempfile.TemporaryDirectory() as tmp:
         items = Path(tmp) / "fabric_items"
         shutil.copytree(ITEMS, items)
@@ -117,12 +120,20 @@ def publish():
                 parameters[name]["value"] = value
             print(f"{PIPELINE}: {name}={parameters[name]['value']}")
         content.write_text(json.dumps(pipeline, indent=2), encoding="utf-8")
-        publish_all_items(FabricWorkspace(
-            workspace_id=WS,
-            repository_directory=str(items),
-            item_type_in_scope=["Lakehouse", "Notebook", "DataPipeline"],
-            token_credential=credential(),
-        ))
+
+        cfg = Path(tmp) / "fab_deploy.yml"
+        cfg.write_text(
+            yaml.safe_dump({
+                "core": {
+                    "workspace_id": WS,
+                    "repository_directory": str(items),
+                    "item_types_in_scope": ["Lakehouse", "Notebook", "DataPipeline"],
+                }
+            }, sort_keys=False),
+            encoding="utf-8",
+        )
+        subprocess.run([fab, "auth", "login", "--azure-cli"], check=True)
+        subprocess.run([fab, "deploy", "--config", str(cfg), "-f"], check=True)
 
 
 def onelake():

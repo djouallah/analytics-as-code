@@ -140,6 +140,7 @@ jobs:
         run: |
           python ingestion/ingest.py
           dbt build --target ci --project-dir dbt --profiles-dir dbt
+          node semantic_model/scripts/test_ossie_measures.mjs --db ci.duckdb
           dbt docs generate --target ci --project-dir dbt --profiles-dir dbt --empty-catalog
           mkdir -p front_end/shared/dag
           cp dbt/target/index.html front_end/shared/dag/
