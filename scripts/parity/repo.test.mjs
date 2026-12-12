@@ -1,4 +1,4 @@
-// The compiler (dax-sql, a submodule at dax-sql/) on this repository's semantic model
+// The compiler (dax-sql, installed via scripts/package.json) on this repository's semantic model
 // (semantic_model/ossie.yaml, read with dax-sql's formats/ossie.js) and page:
 //   - every measure of the model, compiled and run in five filter contexts;
 //   - some of them checked against SQL written by hand;
@@ -18,8 +18,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { DuckDBInstance } from '@duckdb/node-api';
-import { createCompiler } from '../../dax-sql/src/index.js';
-import { tmslToOssie, ossieToTmsl, ossieToModel } from '../../dax-sql/formats/ossie.js';
+import { createCompiler } from 'dax-sql';
+import { tmslToOssie, ossieToTmsl, ossieToModel } from 'dax-sql/formats/ossie.js';
 import { setup } from './fixtures/nem.mjs';
 import { pageQueries, STATES } from './repo_queries.mjs';
 import { stagePage, readOssie } from '../stage_pages.mjs';

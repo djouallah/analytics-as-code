@@ -490,13 +490,15 @@ const fmt = (v, d = 0) => v == null ? '–' : Number(v).toLocaleString(undefined
 
 // --- The model card: what the query names, as the Ossie file has it ------------------------
 function showModel(q) {
-  const metrics = new Map((OSSIE.metrics || []).map(m => [m.name, m]));
+  const allMetrics = [...(OSSIE.datasets || []).flatMap(d => d.metrics || []), ...(OSSIE.metrics || [])];
+  const metrics = new Map(allMetrics.map(m => [m.name, m]));
   const datasets = new Map((OSSIE.datasets || []).map(d => [d.name, d]));
-  $('modelCounts').textContent = `The whole model: ${OSSIE.datasets.length} datasets, ${OSSIE.relationships.length} relationships, ${OSSIE.metrics.length} metrics in DAX.`;
+  $('modelCounts').textContent = `The whole model: ${OSSIE.datasets.length} datasets, ${OSSIE.relationships.length} relationships, ${metrics.size} metrics.`;
   const names = Object.values(q.select).filter(f => typeof f === 'string' && metrics.has(f));
   $('measures').innerHTML = names.map(n => {
-    const m = metrics.get(n), dax = m.expression.dialects.find(d => d.dialect === 'DAX')?.expression;
-    return `<div class="measure"><b>${esc(n)}</b><pre>${highlightDax(dax)}</pre></div>`;
+    const m = metrics.get(n), dax = m.expression?.dialects?.find(d => d.dialect === 'DAX')?.expression;
+    const body = dax != null ? highlightDax(dax) : highlightSql(m.expression?.sql ?? '');
+    return `<div class="measure"><b>${esc(n)}</b><pre>${body}</pre></div>`;
   }).join('');
   const cols = new Set();
   const walk = v => { if (typeof v === 'string' && /^\w+\.\w+$/.test(v)) cols.add(v); else if (Array.isArray(v)) v.forEach(walk); else if (v && typeof v === 'object') Object.values(v).forEach(walk); };

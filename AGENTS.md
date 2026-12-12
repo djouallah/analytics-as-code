@@ -277,7 +277,7 @@ on both except `storage/data.js`.
 - semantic model: `semantic_model/ossie.yaml` (at the top of the repo), an Apache Ossie model
   whose measures are DAX
 - query: `semantic/query.js`, the page's queries to DAX (`toDax`)
-- compiler: `dax-sql` (its own repo, a submodule at `dax-sql/`; staged as `semantic/dax-sql/`), the DAX to SQL
+- compiler: `dax-sql` (published on npm, pinned in `scripts/package.json`; staged as `semantic/dax-sql/{src,formats}`), the DAX to SQL
 - engine: DuckDB-WASM
 - storage: `storage/data.js`, `storage/history.js`, `storage/views.js` (a view per table)
 - and the Logs tab, `frontend/`
@@ -299,11 +299,11 @@ query, and nothing it assumes of the data that the model does not declare
 general rewrite, checked by its own tests and by the page's (below), never a case for a
 query. **It is its own repo, [djouallah/dax-sql](https://github.com/djouallah/dax-sql)**
 (MIT, N.S. Devaraj and the owner), whose contract is a model and a DAX query in, SQL out:
-writing the DAX stays here. This repo pins it to one commit as the git submodule `dax-sql/`
-(a clone needs `git submodule update --init`; every workflow checks it out, and a worktree of
-another commit inits its own). A change to the compiler is made and tested there, and reaches
-the page when the pin moves here, in a commit of its own: `compiler_ab.mjs` then compares the
-two pins, as it compares any two commits. Which table a measure reads is the model's rule, which DAX answers from the query;
+writing the DAX stays here. This repo pins the published npm package in `scripts/package.json`
+(`npm ci --prefix scripts`; `compiler_ab.mjs` and `--since` worktrees install their own commit's
+pin, or init the legacy submodule for older commits). A change to the compiler is made, tested
+and published there, and reaches the page when the pin moves here, in a commit of its own:
+`compiler_ab.mjs` then compares the two pins, as it compares any two commits. Which table a measure reads is the model's rule, which DAX answers from the query;
 which grain a date range gets, and MW to MWh, are the page's.
 **The page knows no DAX.** An agent must not be able to write arbitrary DAX, inline
 calculations and the like into the page; a query asks the way a report visual does, and
@@ -447,13 +447,13 @@ How the check runs:
 `index.html` is the one file at the top of the staged page: it is the site's URL, and `data.js`
 finds `data/` from the page's URL. **The repo tree is not the served tree**: a page is staged
 (`scripts/stage_pages.mjs`: `page/`, the variant over it, the host's data source, and for the DAX page
-`semantic_model/ossie.yaml`, as `semantic/ossie.json`, next to the compiler and its readers,
-`dax-sql/formats` as `semantic/formats/`), and everything that serves
+`semantic_model/ossie.yaml`, as `semantic/ossie.json`, next to the compiler and its readers from
+`scripts/node_modules/dax-sql` as `semantic/dax-sql/{src,formats}`), and everything that serves
 or imports the page stages it first: the site (`build.yml`, `import_data.yml`), the Fabric
 app's build, the parity scripts. To serve it from a laptop, stage the site into a folder
 (`node scripts/stage_pages.mjs <dir> <build>`) and put a copy of `data/` next to it. A relative
-import is of the staged tree (`semantic/query.js` imports `./dax-sql/index.js`, which
-`stagePage` copies there from `dax-sql/src`).
+import is of the staged tree (`semantic/query.js` imports `./dax-sql/src/index.js` and
+`./dax-sql/formats/ossie.js`, which `stagePage` copies there from `scripts/node_modules/dax-sql`).
 - `front_end/page/index.html` is the page: the charts, which draw what
   `front_end/page/dax/frontend/queries.js` asks: every query the charts send, by tab and chart
   (`createQueries(page)`, over the page's state passed in as functions; the renderers only
@@ -483,18 +483,18 @@ import is of the staged tree (`semantic/query.js` imports `./dax-sql/index.js`, 
   it on its own. It is in the unit picker, search and Explore; not on the map (no position)
   and not in `[Units]`.
 - `semantic_model/ossie.yaml` is the semantic model (see "The semantic model"), in
-  [Apache Ossie](https://github.com/apache/ossie) (core-spec 0.2.0.dev0), edited by hand:
-  datasets, fields, keys, relationships, and the measures as metrics in the DAX dialect.
-  What Ossie has no place for is in `POWER_BI` custom extensions, as the TMSL properties (a
-  JSON string): a relationship's `crossFilteringBehavior` (`dim_duid` → `dim_region`,
-  `bothDirections`; apache/ossie#580 asks Ossie for a property) and
-  `relyOnReferentialIntegrity`, a measure's `table` and `formatString`, the Direct Lake
-  partitions, `compatibilityLevel` 1604. dax-sql's reader (`dax-sql/formats/ossie.js`)
-  turns it into the TMSL it stands for, losslessly, and that TMSL is what Power BI runs:
+  [Apache Ossie](https://github.com/apache/ossie) (core-spec 0.3.0.dev0), edited by hand:
+  datasets, fields, keys, relationships, and the measures as metrics (portable SQL where
+  equivalent, DAX dialect otherwise).
+  What Ossie has no place for is in `POWER_BI` `nonportable_extensions`: a relationship's
+  `crossFilteringBehavior` (`dim_duid` → `dim_region`, `bothDirections`; apache/ossie#580 asks
+  Ossie for a property) and `relyOnReferentialIntegrity`, a measure's `table` and `formatString`,
+  the Direct Lake partitions, `compatibilityLevel` 1604. dax-sql's reader (`dax-sql/formats/ossie.js`)
+  turns it into the TMSL it stands for, and that TMSL is what Power BI runs:
   `scripts/ossie_to_bim.mjs` writes the `model.bim`, at deploy only (the repo holds none).
-  It holds DAX only: nothing in it is written for DuckDB, and no SQL goes into it. The
-  browser reads no YAML: staging writes it as `semantic/ossie.json`. Reading it needs
-  `yaml` (`npm ci --prefix scripts`). `repo.test.mjs` checks it reads back as itself.
+  Nothing in it is written for DuckDB. The browser reads no YAML: staging writes it as
+  `semantic/ossie.json`. Reading it needs `dax-sql` and `yaml` (`npm ci --prefix scripts`).
+  `repo.test.mjs` checks it reads back as itself.
 - `front_end/github/views.js` (`withViews(data)`, which every `data.js`
   returns itself wrapped in) is the tables as views: a view `v_<table>` per table attached,
   over the files (the table whole in `dim` or `agg`, or split by date over `today` and the

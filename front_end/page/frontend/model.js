@@ -12,7 +12,7 @@
 // =============================================================================
 
 import { modelLayout, MODEL_CARD } from './draw.js';
-import { ossieToTmsl } from '../semantic/formats/ossie.js';
+import { ossieToTmsl } from '../semantic/dax-sql/formats/ossie.js';
 
 const SVG = 'http://www.w3.org/2000/svg';
 let _built = null;

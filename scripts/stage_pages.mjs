@@ -9,8 +9,8 @@
 // (front_end/fabric_app/<engine>/site/storage/, next to the app's rayfin/).
 // A page is page/ with one of the two ways of asking copied over it, a host's files over that,
 // and next to semantic/query.js the model (semantic_model/ossie.yaml as semantic/ossie.json:
-// the browser reads no YAML), the compiler (dax-sql/src as semantic/dax-sql/) and its readers
-// (dax-sql/formats as semantic/formats/). The repo tree is not the served tree: everything
+// the browser reads no YAML), the compiler and its readers from scripts/node_modules/dax-sql
+// (as semantic/dax-sql/src/ and semantic/dax-sql/formats/). The repo tree is not the served tree: everything
 // that serves or imports the page stages it first, with stagePage (the site, the Fabric
 // apps' build, the parity scripts).
 //   node scripts/stage_pages.mjs <dir> <build>
@@ -61,15 +61,29 @@ export async function stagePage(variant, dir, root = REPO, host = "github") {
     const bim = join(root, "semantic_model", "model.bim");
     if (existsSync(bim)) await cp(bim, join(dir, "semantic", "model.bim"));
     else await writeFile(join(dir, "semantic", "ossie.json"), JSON.stringify(await readOssie(root)));
-    // The compiler is dax-sql/ at the top; an older checkout (the A/B's `before`, the parity's
-    // `since`) has it under packages/ (until 2026-10-09), or none before 2026-10-08, when
-    // semantic/ held its compiler whole.
-    const daxSql = [join(root, "dax-sql", "src"), join(root, "packages", "dax-sql", "src")].find(existsSync);
-    if (daxSql) await cp(daxSql, join(dir, "semantic", "dax-sql"), { recursive: true });
-    // Its readers of a model file (dax-sql/formats, since 2026-10-14), as semantic/formats/.
-    for (const f of ["tmsl.js", "ossie.js"]) {
-      const src = join(root, "dax-sql", "formats", f);
-      if (existsSync(src)) await cp(src, join(dir, "semantic", "formats", f));
+    // The compiler is dax-sql (from scripts/node_modules/dax-sql, staged with its sibling src/
+    // and formats/ layout intact so formats/ossie.js's relative imports to ../src/ resolve);
+    // an older checkout (the A/B's `before`, the parity's `since`) has it as a submodule at
+    // dax-sql/ (until 2026-12-12), under packages/ (until 2026-10-09), or none before
+    // 2026-10-08, when semantic/ held its compiler whole.
+    const pkg = join(root, "scripts", "node_modules", "dax-sql");
+    const legacy = [join(root, "dax-sql", "src"), join(root, "packages", "dax-sql", "src")].find(existsSync);
+    if (existsSync(join(pkg, "src"))) {
+      await cp(join(pkg, "src"), join(dir, "semantic", "dax-sql", "src"), { recursive: true });
+      for (const f of ["tmsl.js", "ossie.js", "ossie-sql.js"]) {
+        const src = join(pkg, "formats", f);
+        if (existsSync(src)) await cp(src, join(dir, "semantic", "dax-sql", "formats", f));
+      }
+    } else if (legacy) {
+      await cp(legacy, join(dir, "semantic", "dax-sql"), { recursive: true });
+      // Its readers of a model file (dax-sql/formats, since 2026-10-14), as semantic/formats/.
+      for (const f of ["tmsl.js", "ossie.js"]) {
+        const src = join(root, "dax-sql", "formats", f);
+        if (existsSync(src)) await cp(src, join(dir, "semantic", "formats", f));
+      }
+    } else if (existsSync(join(root, "scripts", "package.json"))
+      && (await readFile(join(root, "scripts", "package.json"), "utf8")).includes('"dax-sql"')) {
+      throw new Error(`dax-sql not installed in ${join(root, "scripts")}: run npm ci --prefix "${join(root, "scripts")}"`);
     }
   }
 }

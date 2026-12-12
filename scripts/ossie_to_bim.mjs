@@ -3,9 +3,9 @@
 // it (what Ossie has no place for is in its POWER_BI extensions). deploy_model.py runs it
 // into its copy of semantic_model/, the Fabric item; the repo holds no model.bim.
 //   node scripts/ossie_to_bim.mjs <out.bim>
-// (yaml: `npm ci --prefix scripts`)
+// (dax-sql, yaml: `npm ci --prefix scripts`)
 import { writeFile } from 'node:fs/promises';
-import { ossieToTmsl } from '../dax-sql/formats/ossie.js';
+import { ossieToTmsl } from 'dax-sql/formats/ossie.js';
 import { readOssie } from './stage_pages.mjs';
 
 const [out] = process.argv.slice(2);

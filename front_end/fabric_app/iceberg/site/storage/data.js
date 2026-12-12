@@ -67,7 +67,8 @@ const STORE_WAIT = 30000;   // how long the page waits for the store's writer to
 // and its fields' columns. TMSL (model.bim): a table's Direct Lake partition and its columns.
 function modelTables(model) {
   const out = new Map();
-  const column = f => f.expression?.dialects?.[0]?.expression ?? f.name;
+  const unquote = s => String(s).replace(/^"(.*)"$/, (_, inner) => inner.replace(/""/g, '"'));
+  const column = f => unquote(f.expression?.sql ?? f.expression?.dialects?.[0]?.expression ?? f.name);
   for (const d of model.datasets ?? [])
     if (d.source) out.set(d.name, { source: d.source, columns: new Set((d.fields ?? []).map(column)) });
   for (const t of (model.model ?? model).tables ?? []) {

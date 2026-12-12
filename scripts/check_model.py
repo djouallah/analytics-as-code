@@ -50,10 +50,18 @@ MONTHLY = {"dim_month"} | {r["from"] for r in MODEL.get("relationships", []) if 
 
 
 def power_bi(o):
-    return next((json.loads(e["data"]) for e in o.get("custom_extensions", []) if e["vendor_name"] == "POWER_BI"), {})
+    exts = o.get("nonportable_extensions") or o.get("custom_extensions") or []
+    data = next((e.get("data") for e in exts if e.get("vendor_name") == "POWER_BI"), {})
+    return json.loads(data) if isinstance(data, str) else (data or {})
 
 
-MEASURES = [(m["name"], power_bi(m).get("table") in MONTHLY) for m in MODEL.get("metrics", [])]
+MEASURES = [
+    (m["name"], (power_bi(m).get("table") or d["name"]) in MONTHLY)
+    for d in MODEL.get("datasets", []) for m in d.get("metrics", [])
+] + [
+    (m["name"], power_bi(m).get("table") in MONTHLY)
+    for m in MODEL.get("metrics", [])
+]
 
 
 def call(method, path, body=None):

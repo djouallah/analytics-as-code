@@ -11,7 +11,7 @@ import { readdirSync, readFileSync, existsSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DuckDBInstance } from '@duckdb/node-api';
-import { ossieToTmsl } from '../../dax-sql/formats/ossie.js';
+import { ossieToTmsl } from 'dax-sql/formats/ossie.js';
 import { readOssie } from '../stage_pages.mjs';
 
 const json = file => JSON.parse(readFileSync(file, 'utf8').replace(/^﻿/, ''));
