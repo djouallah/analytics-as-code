@@ -1,0 +1,22 @@
+# Identified Platform, CLI & Ecosystem Bugs / Gaps
+
+Tracked separately from the blog post so the post stays focused.
+
+## A. Microsoft Fabric Platform Gaps
+- **No OIDC federation between Fabric Workspace Identity and GitHub (biggest CI/CD pain point in Fabric today):** Teams still have to request central-IT Entra App Registrations instead of federating a Workspace Identity directly with GitHub OIDC.
+- **Python notebooks lack Fabric Environment support:** Must `pip install` pinned packages every run.
+- **Python notebooks lack Azure CLI (`az`) support:** Forces branching between `notebookutils.credentials.getToken(...)` in Fabric and `az login` locally.
+- **Fabric Warehouse (`dwh`) Parquet layout:** V-Order is on by default, but Warehouse writes many smaller files (~2M-row row groups) with no custom sort or row-group control for Direct Lake.
+- **Fabric Semantic Views preview constraints (`POST .../semanticViews/{view}/publish?beta=true`):** Native Ossie-to-Direct-Lake publishing is live in preview (Lakehouse only, zero `model.bim`), but cannot yet publish in workspaces connected to Git, deployment pipelines, Power Platform solutions, or workspace-level private links (`--mode tmsl` fallback needed there).
+- **Service Principal blocked on Power BI REST `executeQueries`:** Power BI REST `executeQueries` returns 401 to Service Principals on Direct Lake SSO models (forcing XMLA / ADOMD.NET in CI for automated DAX checks).
+
+## B. `microsoft/fabric-cli` (`fab`) Gaps
+- `microsoft/fabric-cli#317` — No recursive local upload / `fab sync` (`fab cp -r` unsupported).
+- `microsoft/fabric-cli#316` — Running `fab job run-sch` twice creates duplicate enabled schedules.
+- `microsoft/fabric-cli#198` — CI/CD ergonomics (`--wait`, `--json`, workspace GUID support).
+
+## C. Open-Format, Adapter & Engine Ecosystem Gaps
+- **Apache Ossie (`0.3.0.dev0`):** Power BI–specific properties still rely on `POWER_BI` `nonportable_extensions` and DAX measures.
+- **DuckDB Iceberg:** `duckdb/duckdb-iceberg#1606` (`write.parquet.row-groups-per-file` is a no-op; size-only rotation — Polars/Sail layout properties still to verify); `duckdb/duckdb-iceberg#1842` (orphan file removal not yet supported on Azure/OneLake).
+- **`dbt-fabricspark`:** Does not declare `dbt-spark` as a dependency; `1.13.5` breaks profiles omitting `database` (pin `1.13.4`); runs `OPTIMIZE` automatically unless `DBT_FABRICSPARK_SKIP_OPTIMIZE=true`.
+- **Polars / dbt v2 Fusion:** `dbt-labs/dbt#17509`, `datamindedbe/dbt-polars#82`, `pola-rs/polars#31599`.

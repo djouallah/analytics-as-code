@@ -23,5 +23,5 @@ Every stage hands off an open format, so engines are interchangeable:
 - [`fabric/`](fabric/) — Fabric workspace items (`items/`: lakehouse, notebook, pipelines) and deploy orchestrator (`deploy.py`)
 - [`semantic_model/`](semantic_model/) — Single Apache Ossie model (`ossie.yaml`) and Power BI build/deploy/check/parity `scripts/`
 - [`front_end/`](front_end/) — Shared dashboard UI (`shared/`), supported [`clients/`](front_end/README.md), staging `build/`, and `parity/` test suite
-- [`doc/`](doc/) — Architecture details ([`ARCHITECTURE.md`](doc/ARCHITECTURE.md)) and diagram
+- [`doc/`](doc/) — Architecture details ([`ARCHITECTURE.md`](doc/ARCHITECTURE.md)), tracked platform/ecosystem gaps ([`BUGS.md`](doc/BUGS.md)), and diagram
 - [`.github/skills/spec-driven-fabric-de/`](.github/skills/spec-driven-fabric-de/SKILL.md) — Agent skill encoding this spec-driven Microsoft Fabric data engineering workflow for VS Code / Copilot / AI coding agents
