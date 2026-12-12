@@ -13,8 +13,8 @@ Every stage hands off an open format, so engines are interchangeable:
 3. **Tests (`dbt test`):** validate the **Iceberg** tables (and Parquet log), independent of the transformation engine — data integrity and business logic, the contract a human reviews.
 4. **Apache Ossie → Semantic Model:** one [Apache Ossie](https://github.com/apache/ossie) definition ([`semantic_model/ossie.yaml`](semantic_model/ossie.yaml)) over the tested **Iceberg** `mart` tables — relationships and DAX measures — published to a Power BI Direct Lake **Semantic Model**.
 5. **BI, apps & data agents consume the semantic model:**
-   - **Power BI reports**, **Fabric Data Agents**, and **Fabric apps** ([`powerbi_vertipaq/`](front_end/clients/fabric_apps/powerbi_vertipaq/), [`duckdb_iceberg/`](front_end/clients/fabric_apps/duckdb_iceberg/)) sit on top of the published semantic model.
-   - **GitHub Pages dashboard** ([live](https://nemtracker.github.io/), [`/sql`](https://nemtracker.github.io/sql/)): public DuckDB-WASM client reading `ossie.yaml` + static `.duckdb` exports ([`front_end/clients/github_pages_duckdb/`](front_end/clients/github_pages_duckdb/)).
+   - **Power BI reports**, **Fabric Data Agents**, and the **Fabric app** ([`powerbi_vertipaq/`](front_end/clients/fabric_apps/powerbi_vertipaq/)) query the published Power BI semantic model directly.
+   - **DuckDB-WASM dashboards** compile `ossie.yaml` directly via `dax-sql`: the public **GitHub Pages dashboard** ([live](https://nemtracker.github.io/), [`/sql`](https://nemtracker.github.io/sql/)) over `.duckdb` exports ([`github_pages_duckdb/`](front_end/clients/github_pages_duckdb/)), and an internal Iceberg Fabric app ([`duckdb_iceberg/`](front_end/clients/fabric_apps/duckdb_iceberg/)).
 
 ## Repository Layout
 

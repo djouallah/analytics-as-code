@@ -176,7 +176,7 @@
 
   <rect x="1220" y="486" width="162" height="58" rx="8" fill="#1f2924" stroke="#69db7c" stroke-width="1.8"/>
   <text x="1301" y="512" class="s" style="fill:#f1f3f5;font-weight:700">Fabric Apps</text>
-  <text x="1301" y="532" class="dim">VertiPaq / Iceberg</text>
+  <text x="1301" y="532" class="dim">Custom web app</text>
 
   <rect x="1396" y="486" width="162" height="58" rx="8" fill="#1f2924" stroke="#69db7c" stroke-width="1.8"/>
   <text x="1477" y="512" class="s" style="fill:#f1f3f5;font-weight:700">Data Agents</text>
