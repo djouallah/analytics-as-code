@@ -107,7 +107,7 @@ Direct Lake transcodes **1 Parquet row group → 1 VertiPaq segment**. Enforce t
   - PRs run offline ingestion tests, `dbt build --target ci`, and compiler/lint checks.
   - Deployments run exclusively via GitHub Actions + **OIDC federated credentials** (`azure/login@v2`, zero client secrets) using an Entra Service Principal, with GitHub `dev` and `production` Environments and **Required reviewers** on `production`.
 - **Break-glass recovery:** Never patch PROD manually; recover from bad loads or schema changes via audited `workflow_dispatch` rebuilds (`DROP` + CTAS refill from the immutable raw archive).
-- **Gate Power BI refresh on green tests:** Lakehouses have no multi-table transactions and dbt commits model by model. Disable *"Keep your Direct Lake data up to date"* (or use Import) and trigger semantic model refresh **only** when `dbt build` / `dbt test` succeeds.
+- **Gate Power BI refresh on green tests:** Disable *"Keep your Direct Lake data up to date"* (or use Import) and refresh/reframe the semantic model only after all tables finish building and `dbt test` succeeds.
 
 ---
 
