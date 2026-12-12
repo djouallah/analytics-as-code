@@ -4,12 +4,14 @@ AI-written analytics stack over Australian electricity market (AEMO) data — a 
 
 ![Architecture](doc/architecture.svg)
 
-- **Ingestion (Python):** downloads AEMO feeds and reference data into object storage.
-- **Transformation (`dbt run`):** builds `landing` and `mart` **Iceberg** tables on **DuckDB** (default) or **LakeSail** (`--target sail`).
-- **Tests (`dbt test`):** independent of the transformation engine — data integrity and business logic, the contract a human reviews.
-- **Deliverable:** open **Iceberg** tables + one [Apache Ossie](https://github.com/apache/ossie) semantic model ([`semantic_model/ossie.yaml`](semantic_model/ossie.yaml)).
-- **BI tools take it from there:**
-  - **Power BI** (published from Ossie, Direct Lake) → reports or a Fabric app ([`front_end/fabric_app/`](front_end/fabric_app/)).
-  - **GitHub dashboard** ([live](https://nemtracker.github.io/), [`/sql`](https://nemtracker.github.io/sql/)): DuckDB-WASM in the browser ([`front_end/`](front_end/)).
+Every stage hands off an open format, so engines are interchangeable:
+
+1. **Ingestion (`scripts/ingest.py`):** engine-neutral Python (`obstore`, `pyarrow`, `python-calamine`) downloads AEMO feeds and reference files into object storage and writes a **Parquet log** (`csv_archive_log.parquet`).
+2. **Transformation (`dbt run`):** reads the Parquet log + archived files and writes `landing` and `mart` **Iceberg** tables — swappable between **LakeSail** (`--target sail`) and **DuckDB**.
+3. **Tests (`dbt test`):** validate the **Iceberg** tables (and Parquet log), independent of the transformation engine — data integrity and business logic, the contract a human reviews.
+4. **Semantic model:** one [Apache Ossie](https://github.com/apache/ossie) model ([`semantic_model/ossie.yaml`](semantic_model/ossie.yaml)) over the tested **Iceberg** `mart` tables — relationships and DAX measures.
+5. **BI & apps consume the semantic model:**
+   - **Power BI** (published from Ossie, Direct Lake) → reports or a Fabric app ([`front_end/fabric_app/`](front_end/fabric_app/)).
+   - **GitHub dashboard** ([live](https://nemtracker.github.io/), [`/sql`](https://nemtracker.github.io/sql/)): DuckDB-WASM in the browser ([`front_end/`](front_end/)).
 
 Details: [doc/ARCHITECTURE.md](doc/ARCHITECTURE.md)
