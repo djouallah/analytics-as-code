@@ -6,7 +6,7 @@
 // place over HTTP instead, every block is a round trip, and on OneLake one costs ~700 ms.
 // =============================================================================
 
-import * as duckdb from "https://cdn.jsdelivr.net/npm/@duckdb/duckdb-wasm@1.33.1-dev65.0/+esm";
+import * as duckdb from "https://cdn.jsdelivr.net/npm/@duckdb/duckdb-wasm@1.33.1-dev129.0/+esm";
 
 // The half-year periods ('2024_h1', ...) a date range ('YYYY-MM-DD' to 'YYYY-MM-DD') touches.
 export function periodsForRange(from, to) {

@@ -11,7 +11,7 @@
 // the view is created. DuckDB reads only that store, by names registered to
 // https://store.local/... (duckdb-wasm's own file system): no httpfs, no SAS in any view, and
 // its worker refuses every other request (blockcache.js). The engine is duckdb-wasm's npm
-// release (DuckDB 1.5), from jsDelivr, the GitHub page's pin, with two of DuckDB's signed
+// release (DuckDB 2.0), from jsDelivr, the GitHub page's pin, with two of DuckDB's signed
 // extensions: parquet, and icu for the session's time zone.
 //
 // A table is opened when a query first names its view, v_<table>, so the first paint pays only
@@ -41,7 +41,7 @@
 //   query, views, has, needs
 // =============================================================================
 
-import * as duckdb from "https://cdn.jsdelivr.net/npm/@duckdb/duckdb-wasm@1.33.1-dev65.0/+esm";
+import * as duckdb from "https://cdn.jsdelivr.net/npm/@duckdb/duckdb-wasm@1.33.1-dev129.0/+esm";
 import { engineQueue } from "./queue.js";
 import { createResults } from "./results.js";
 import { createAuth } from "./auth.js";
@@ -340,7 +340,7 @@ export function createDataSource({ onStatus = () => {}, onProgress = () => {}, t
     });
     ready.catch(() => {});   // awaited below
 
-    // Single-threaded (the eh bundle): the page is not cross-origin isolated. ENGINES of them,
+    // Single-threaded (the base bundle): the page is not cross-origin isolated. ENGINES of them,
     // started together.
     const bundle = await duckdb.selectBundle(duckdb.getJsDelivrBundles());
     const workerUrl = URL.createObjectURL(
@@ -357,10 +357,13 @@ importScripts("${bundle.mainWorker}");`], { type: "text/javascript" }));
       // Its file system reads a registered https file by range, after a HEAD with
       // Range: bytes=0- that the store answers 206; never the whole file at once. All three are
       // needed: with forceFullHTTPReads left out (on), a file opens with no request and fails.
+      // OPFS is disabled on DuckDB itself so workers do not mount opfs://home alongside
+      // blockcache.js's shared OPFS store.
       // A number reaches JavaScript as a number: a BIGINT, HUGEINT or DECIMAL comes out of the
       // engine as a DOUBLE (duckdb-wasm's own casts, on every result), not as a BigInt or an
       // unscaled integer. The compiler leaves the engine's types alone (semantic/query.js).
       await db.open({ filesystem: { reliableHeadRequests: true, allowFullHTTPReads: false, forceFullHTTPReads: false },
+        opfs: { disabled: true },
         query: { castBigIntToDouble: true, castDecimalToDouble: true } });
       const version = await db.getVersion();
       if (!warmed) { warmed = true; warmExtensions(version); }

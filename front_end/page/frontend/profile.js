@@ -18,14 +18,11 @@
 // the arithmetic of the layout is here, not in the page.
 // =============================================================================
 
-// What the profile is asked to measure: the operators, and the phases before them.
-const METRICS = ['LATENCY', 'OPERATOR_TIMING', 'OPERATOR_CARDINALITY', 'OPERATOR_ROWS_SCANNED', 'OPERATOR_TYPE',
-  'OPERATOR_NAME', 'EXTRA_INFO', 'CUMULATIVE_ROWS_SCANNED', 'PLANNER', 'PHYSICAL_PLANNER', 'ALL_OPTIMIZERS',
-  'SYSTEM_PEAK_BUFFER_MEMORY'];
-// The SQL that profiles a query: the metrics, then EXPLAIN ANALYZE, which runs it. One row,
-// its `explain_value` the profile as JSON.
+// The SQL that profiles a query: detailed profiling (includes the planner, optimizer and
+// physical planner phases on DuckDB 1.5 and 2.0 alike), then EXPLAIN ANALYZE, which runs it.
+// One row, its `explain_value` the profile as JSON.
 export const profileSql = sql =>
-  `SET custom_profiling_settings = '${JSON.stringify(Object.fromEntries(METRICS.map(m => [m, 'true'])))}';\nEXPLAIN (ANALYZE, FORMAT json) ${sql}`;
+  `SET profiling_mode = 'detailed';\nEXPLAIN (ANALYZE, FORMAT json) ${sql}`;
 
 // An operator's kind, for its colour: what it does, read off DuckDB's operator name.
 const KINDS = [['scan', /SCAN|READ_|PARQUET|CSV|COLUMN_DATA|DUMMY|EMPTY_RESULT|CHUNK_SCAN|DELIM_SCAN|CTE_SCAN/],
@@ -44,8 +41,10 @@ const detailOf = info => DETAIL_KEYS.filter(k => info[k] != null && info[k] !== 
   .map(k => `${k === 'Table' || k === 'Function' || k === 'Text' ? '' : `${k}: `}${[info[k]].flat().join(', ')}`).join(' · ');
 
 // The profile JSON as one object: totals, phases, and the operators in execution order.
-// DuckDB 1.5's keys (operator_timing, operator_cardinality, children) and 2.0's (timing,
-// intermediate_rows, an `operator` list) are both read.
+// DuckDB 1.5's flat keys (operator_timing, operator_cardinality, children, planner, latency)
+// and 2.0's nested objects (timing, intermediate_rows, rows_scanned, operator[],
+// planner.total_time, optimizer.total_time, query.total_time, system.peak_buffer_memory) are
+// both read.
 export function parseProfile(json) {
   const p = typeof json === 'string' ? JSON.parse(json) : json;
   const secs = v => (Number(v) || 0) * 1000;
@@ -62,7 +61,7 @@ export function parseProfile(json) {
     const kids = n.children ?? [];
     const skip = SKIP.has(name);
     const me = skip ? null : { id: id++, name, depth, kind: kindOf(name), ms: secs(n.operator_timing ?? n.timing),
-      rows: rowsOf(n), scanned: Number(n.operator_rows_scanned ?? 0),
+      rows: rowsOf(n), scanned: Number(n.operator_rows_scanned ?? n.rows_scanned ?? 0),
       estimate: Number(n.extra_info?.['Estimated Cardinality']) || null, info: n.extra_info ?? {},
       detail: detailOf(n.extra_info ?? {}) };
     for (const k of JOIN.test(name) ? [...kids].reverse() : kids) visit(k, skip ? depth : depth + 1);
@@ -74,14 +73,17 @@ export function parseProfile(json) {
   // the query that reads it (its last child).
   const result = n => n && (SKIP.has(nameOf(n)) || CTE.test(nameOf(n)) ? result((n.children ?? []).at(-1)) : n);
   const execution = operators.reduce((s, o) => s + o.ms, 0);
-  const phases = [['Bind and plan', secs(p.planner)], ['Optimize', secs(p.all_optimizers)],
-    ['Physical plan', secs(p.physical_planner)]].filter(([, ms]) => ms > 0).map(([name, ms]) => ({ name, ms, kind: 'plan' }));
+  const phases = [['Bind and plan', secs(p.planner?.total_time ?? p.planner)],
+    ['Optimize', secs(p.optimizer?.total_time ?? p.all_optimizers)],
+    ['Physical plan', secs(p.physical_planner?.total_time ?? p.physical_planner)]]
+    .filter(([, ms]) => ms > 0).map(([name, ms]) => ({ name, ms, kind: 'plan' }));
   const planning = phases.reduce((s, f) => s + f.ms, 0);
-  const total = Math.max(secs(p.latency), planning + execution);
+  const total = Math.max(secs(p.query?.total_time ?? p.latency), planning + execution);
   const top = result(roots.at(-1));
   return { total, planning, execution, other: Math.max(0, total - planning - execution), phases, operators,
-    rows: top ? rowsOf(top) : 0, scanned: Number(p.cumulative_rows_scanned ?? operators.reduce((s, o) => s + o.scanned, 0)),
-    memory: Number(p.system_peak_buffer_memory ?? 0) || null };
+    rows: top ? rowsOf(top) : 0,
+    scanned: Number(p.query?.total_rows_scanned ?? p.cumulative_rows_scanned ?? operators.reduce((s, o) => s + o.scanned, 0)),
+    memory: Number(p.system?.peak_buffer_memory ?? p.system_peak_buffer_memory ?? 0) || null };
 }
 
 // =============================================================================

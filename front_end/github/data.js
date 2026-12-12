@@ -20,7 +20,7 @@
 // fetched, attached and run is timed in perflog.js, for the Logs tab.
 // =============================================================================
 
-import * as duckdb from "https://cdn.jsdelivr.net/npm/@duckdb/duckdb-wasm@1.33.1-dev65.0/+esm";
+import * as duckdb from "https://cdn.jsdelivr.net/npm/@duckdb/duckdb-wasm@1.33.1-dev129.0/+esm";
 import { periodsForRange, attachCached } from "./history.js";
 import { withViews } from "./views.js";
 import { serialQueue } from "./queue.js";

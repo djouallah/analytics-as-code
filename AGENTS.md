@@ -370,8 +370,8 @@ the plan in place of the results (it then reads Show results), Reset fills the b
 Download CSV writes the box's rows while it is open, the pivot's (all of them) otherwise. There is no SQL sub-tab and no example query: the box is only ever filled from the
 pivot. **Show plan has two tabs.** Profile, the default (`frontend/profile.js`, generic: it
 reads DuckDB's profile and knows no model): `EXPLAIN (ANALYZE, FORMAT json)` with
-`custom_profiling_settings` asking for the phases too (`PLANNER`, `ALL_OPTIMIZERS`,
-`PHYSICAL_PLANNER`), which runs the query once more, outside the page's cache. It shows the
+`profiling_mode = 'detailed'` asking for the phases too (planner, optimizer, physical planner;
+works on DuckDB 1.5 and 2.0 alike), which runs the query once more, outside the page's cache. It shows the
 totals (time, planning, execution, rows returned and scanned, peak memory), a timeline (the
 phases in order, then each operator's own time laid end to end in the order its pipelines run:
 a join's build side before its probe side, a CTE's query before the query that reads it;
@@ -673,20 +673,19 @@ else: no import, no file written for it.
   and no SAS in any view, EXPLAIN or log (2026-10-28; until then `iceberg` planned, the
   community `azure_wasm` turned `abfss://` into https, and the views carried `https://…?<SAS>`
   URLs read by `httpfs` and rewritten on every new SAS).
-- **The engine is duckdb-wasm `1.33.1-dev65.0` (DuckDB 1.5), from jsDelivr, the GitHub
+- **The engine is duckdb-wasm `1.33.1-dev129.0` (DuckDB 2.0.1), from jsDelivr, the GitHub
   page's pin**, with two of DuckDB's signed extensions: `parquet`, and `icu` (the session's
-  time zone). Single-threaded (the `eh` bundle): several engines instead (the pool, below).
+  time zone). Single-threaded (the `base` bundle): several engines instead (the pool, below).
   Each engine is opened with `filesystem: { reliableHeadRequests: true, allowFullHTTPReads:
-  false, forceFullHTTPReads: false }`: its file system then reads a registered file by range,
+  false, forceFullHTTPReads: false }` and `opfs: { disabled: true }` (so DuckDB workers do not
+  mount `opfs://home` alongside `blockcache.js`'s shared OPFS store): its file system then
+  reads a registered file by range,
   after a HEAD with `Range: bytes=0-` that must answer 206 with a Content-Length (the store
-  does). All three are needed: with `forceFullHTTPReads` left out (on), a file opens with no
-  request at all and fails ("Failed to open file").
-  Until 2026-10-28 the app ran DuckDB 2.0: duckdb-wasm's CI build of main and `azure_wasm`'s
-  own 2.0 port, CI artifacts that expire after 90 days, with the extensions relabelled and so
-  unsigned. What the app takes from the engine now: `read_parquet` over registered files, its
+  does). All three filesystem options are needed: with `forceFullHTTPReads` left out (on), a
+  file opens with no request at all and fails ("Failed to open file").
+  What the app takes from the engine: `read_parquet` over registered files, its
   `filename = '<column>'` (the registered name) and `file_row_number`, and the file system
-  options above. Back to 2.0 once duckdb-wasm 2.0 is on npm; no community extension stands in
-  the way any more.
+  options above.
   The extensions sit under their version (`extensions.duckdb.org/v<version>/wasm_eh/...`), so
   the store keeps them after a browser's first load; on that first load the page fetches them
   all at once (`warmExtensions`, as soon as the engine says its version), as DuckDB downloads
@@ -1162,14 +1161,13 @@ image, and the packages those pins pull in.
   (`scripts/maintain.py`, `FORCE INSTALL iceberg FROM core_nightly`): duckdb-iceberg main
   built for the installed duckdb, DuckDB's official extension channel. Its expiry deletes the
   files it frees; the release's does not yet. dbt's runs keep the release's extension.
-- **`import_data.yml`'s write venv stays on the 1.5 line (`duckdb==1.5.6`).** Different reason: it
-  builds the `.duckdb` files deployed to the NemTracker dashboard, read client-side by
-  DuckDB-WASM (1.5.x), so the on-disk file format must stay stable for the *already deployed*
-  reader. Patch releases within 1.5 keep the format; don't move it to 2.0 until a duckdb-wasm
-  build on 2.0 is pinned in the dashboard. Parquet is the handoff between the two venvs: 1.5
-  can't read tables that compaction rewrote with the 2.0 build.
-- **The GitHub page and the Iceberg Fabric app pin `@duckdb/duckdb-wasm@1.33.1-dev65.0`**
-  (DuckDB 1.5.x line), a dev build
+- **`import_data.yml`'s write venv stays on the 1.5 line (`duckdb==1.5.6`)** for now: it
+  builds the `.duckdb` files deployed to the NemTracker dashboard, which DuckDB-WASM 2.0.1
+  reads cleanly while keeping compatibility with cached 1.5 readers during rollout and
+  allowing instant rollback. Parquet is the handoff between the two venvs: 1.5 can't read
+  tables that compaction rewrote with the 2.0 build.
+- **The GitHub page and the Iceberg Fabric app pin `@duckdb/duckdb-wasm@1.33.1-dev129.0`**
+  (DuckDB 2.0.1, `next` dist-tag on npm), a dev build
   because nothing stable has shipped since 1.33.0. Don't take npm's `latest` tag: it points
   at `1.33.1-dev57.0`, which the DuckDB blog says breaks OPFS. The dev build lets
   `attachCached` (`front_end/github/history.js`) read the OPFS-cached files in place
@@ -1177,9 +1175,9 @@ image, and the packages those pins pull in.
   Register the plain filename, not `opfs://`: an `opfs://` ATTACH also opens `<file>.wal`,
   which is never registered, so the ATTACH fails. The handle is exclusive, so a second tab
   falls back to in-memory.
-  It runs **single-threaded on purpose**. The `coi` (threads) build loads, but it can't load
-  ICU (`SET TimeZone` fails with a shared-memory LinkError), it can't pass the OPFS handle to
-  its pthreads, and it only gains ~1.4x on 4 threads. The page is therefore not cross-origin
+  It runs **single-threaded on purpose** (the `base` bundle). The `threads` build requires
+  cross-origin isolation (which breaks Fabric's sign-in popup), can't pass OPFS handles to
+  pthreads, and only gains ~1.4x on 4 threads. The page is therefore not cross-origin
   isolated. The `coi-serviceworker.js` still deployed on the site is a self-unregistering
   kill switch for browsers that installed an old one; it is not in this repo and stays
   published because deploys only add files. Don't delete it from the deploy repo: a browser

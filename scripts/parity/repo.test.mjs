@@ -271,6 +271,27 @@ test('Profile: a page query profiled by DuckDB, read back', { skip }, async () =
   // CTE is materialized before the query that reads it.
   assert.ok(!/CTE_SCAN/.test(prof.operators[0].name), `a CTE is read after it is built: ${prof.operators[0].name} first`);
   assert.equal(prof.operators.at(-1).depth, Math.min(...prof.operators.map(o => o.depth)));
+
+  // DuckDB 2.0 nested profile schema (query/planner/optimizer/physical_planner/system/operator[]).
+  const p2 = parseProfile({
+    planner: { total_time: 0.01 },
+    optimizer: { total_time: 0.002 },
+    physical_planner: { total_time: 0.001 },
+    query: { total_time: 0.02, total_rows_scanned: 1000 },
+    system: { peak_buffer_memory: 327680 },
+    operator: [{ name: 'RESULT_COLLECTOR', timing: 0, intermediate_rows: 0, children: [
+      { name: 'EXPLAIN_ANALYZE', timing: 0, intermediate_rows: 0, children: [
+        { name: 'UNGROUPED_AGGREGATE', timing: 0.004, intermediate_rows: 1, extra_info: { 'Estimated Cardinality': '1' }, children: [
+          { name: 'SEQ_SCAN', type: 'TABLE_SCAN', timing: 0.003, intermediate_rows: 899, rows_scanned: 1000, extra_info: { Table: 'v_dim_duid' } },
+        ] },
+      ] },
+    ] }],
+  });
+  assert.equal(p2.rows, 1);
+  assert.equal(p2.scanned, 1000);
+  assert.equal(p2.memory, 327680);
+  assert.equal(p2.phases.length, 3);
+  assert.equal(p2.operators[0].scanned, 1000);
 });
 
 test('ossie.yaml reads back as itself', { skip }, () => {
