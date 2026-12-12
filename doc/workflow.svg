@@ -67,7 +67,7 @@
   <text x="84" y="406" class="sl">• Python ingestion unit tests (offline)</text>
   <text x="84" y="434" class="sl">• dbt build --target ci (local DuckDB)</text>
   <text x="84" y="462" class="sl">• dax-sql local DAX tests on ossie.yaml</text>
-  <text x="84" y="490" class="sl">• az login → DEV workspace only (masked PII)</text>
+  <text x="84" y="490" class="sl">• az login → your Fabric dev workspace</text>
   <text x="84" y="520" class="sl" style="fill:#8ce99a;font-weight:600">↻ Iterate until all 3 test layers pass</text>
 
   <!-- Zone 1 Footer -->
@@ -84,7 +84,7 @@
   <text x="760" y="164" class="t">PR Quality Gate</text>
   <text x="760" y="192" class="s">3-layer offline tests</text>
   <text x="760" y="215" class="s">UI no-arithmetic lint</text>
-  <text x="760" y="238" class="s">Human peer review</text>
+  <text x="760" y="238" class="s">Human review</text>
 
   <line x1="760" y1="256" x2="760" y2="314" stroke="#ffd43b" stroke-width="2.2" marker-end="url(#arr-amber)"/>
   <text x="760" y="292" class="arrow-sub" style="fill:#ffe066">merge to main</text>
@@ -94,13 +94,13 @@
   <rect x="690" y="334" width="140" height="24" rx="12" fill="#3d2c14"/>
   <text x="760" y="350" class="badge" fill="#ffc078">ZERO SECRETS</text>
   <text x="760" y="386" class="t">OIDC Deploy</text>
-  <text x="760" y="414" class="s">Entra Service Principal</text>
-  <text x="760" y="438" class="s">dev → production Envs</text>
-  <text x="760" y="462" class="s">Required reviewers on PROD</text>
-  <text x="760" y="488" class="dim">Audited rebuilds via dispatch</text>
+  <text x="760" y="416" class="s">Entra Service Principal</text>
+  <text x="760" y="442" class="s">Deploys to Fabric workspace</text>
+  <text x="760" y="468" class="s">Lakehouse · Notebook · Pipeline</text>
+  <text x="760" y="492" class="dim">Audited rebuilds via dispatch</text>
 
   <!-- Zone 2 Footer -->
-  <text x="760" y="602" class="foot">No human deploys from a laptop to PROD.</text>
+  <text x="760" y="602" class="foot">Automated deploy via Service Principal — zero secrets.</text>
 
   <!-- ==================== ARROW 2 -> 3 ==================== -->
   <line x1="924" y1="320" x2="1010" y2="320" stroke="#3bc9db" stroke-width="2.4" marker-end="url(#arr)"/>
@@ -161,5 +161,5 @@
   <text x="1477" y="532" class="dim">Governed metrics</text>
 
   <!-- Zone 3 Footer -->
-  <text x="1300" y="602" class="foot">Fabric runs production &amp; refreshes BI only when tests pass.</text>
+  <text x="1300" y="602" class="foot">Fabric runs the schedule &amp; refreshes BI only when tests pass.</text>
 </svg>
