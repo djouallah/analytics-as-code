@@ -25,11 +25,6 @@
   <main class="wrap wide">
     <h1>Spec-Driven Data Engineering on Microsoft Fabric</h1>
 
-    <figure class="diagram">
-      <img src="workflow.svg" alt="Workflow: Local laptop VS Code dev with Git, AI agent, and local engine (DuckDB, Polars, LakeSail) -> Solo dev deploys directly from laptop via az login + fab deploy, or teams route through PR gates and OIDC to Microsoft Fabric">
-      <figcaption>Develop locally in VS Code with Git (no Fabric compute CU; OneLake dev reads/writes still pay OneLake storage transaction CUs). Solo devs can publish from a laptop without GitHub; teams add PR checks and OIDC.</figcaption>
-    </figure>
-
     <section class="skill-bar" aria-label="VS Code agent skill">
       <div class="skill-bar-head">
         <strong>VS Code Agent Skill</strong>
@@ -42,6 +37,11 @@
       <pre><code id="skill-prompt">Follow the workflow in https://github.com/djouallah/analytics-as-code/blob/main/.github/skills/spec-driven-fabric-de/SKILL.md
 Start at Step 0 (Human Spec Gate): ask me about my source data, target grain, business rules, and chosen engine before writing code.</code></pre>
     </section>
+
+    <figure class="diagram">
+      <img src="workflow.svg" alt="Workflow: Local laptop VS Code dev with Git, AI agent, and local engine (DuckDB, Polars, LakeSail) -> Solo dev deploys directly from laptop via az login + fab deploy, or teams route through PR gates and OIDC to Microsoft Fabric">
+      <figcaption>Develop locally in VS Code with Git (no Fabric compute CU; OneLake dev reads/writes still pay OneLake storage transaction CUs). Solo devs can publish from a laptop without GitHub; teams add PR checks and OIDC.</figcaption>
+    </figure>
   </main>
 
   <footer class="site-footer">
