@@ -70,7 +70,7 @@ jobs:
       - name: Install dbt v2 (Rust binary, DuckDB 2.0.1 + iceberg core_nightly)
         if: env.DBT_VERSION == 'v2'
         run: |
-          curl -fsSL https://public.cdn.getdbt.com/fs/install/install.sh | sh -s -- --version v2.0.20
+          curl -fsSL https://public.cdn.getdbt.com/fs/install/install.sh | sh -s -- --version 2.0.20
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
           "$HOME/.local/bin/dbt" --version
       - name: Cache DuckDB extensions (v1 only)
