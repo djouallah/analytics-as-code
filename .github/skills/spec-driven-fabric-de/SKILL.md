@@ -77,7 +77,7 @@ Direct Lake transcodes **1 Parquet row group → 1 VertiPaq segment**. Enforce t
 - **Global sort:** Order fact writes by the primary query filter columns (row order survives transcoding and keeps paying on hot queries).
 - **Dictionary encoding:** Keep dictionary encoding active and ensure Parquet footers declare `encoding_stats`.
 - **Fabric Spark (`fabricspark`):** Set `spark.fabric.resourceProfile = readHeavyForPBI` (enables V-Order; 1.0×–2.3× less Direct Lake CU vs. default `writeHeavy`) and `DBT_FABRICSPARK_SKIP_OPTIMIZE=true`.
-- **Audit & maintain:** Run `catalog/check_parquet_layout.py` (or `probe_catalog.yml` with `probe=layout`) to verify row-group sizing, dictionary coverage, and V-Order markers. Schedule compaction + snapshot expiry (`catalog/maintain.py`), keeping snapshot retention longer than any outage window so Direct Lake's last-good framing is never vacuumed.
+- **Audit & maintain:** Run `catalog/check_parquet_layout.py` (or `table_maintenance.yml` with `run_layout=true`) to verify row-group sizing, dictionary coverage, and V-Order markers. Schedule compaction + snapshot expiry (`catalog/maintain.py`), keeping snapshot retention longer than any outage window so Direct Lake's last-good framing is never vacuumed.
 
 ---
 
