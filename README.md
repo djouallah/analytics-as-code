@@ -2,6 +2,8 @@
 
 AI-written analytics stack over Australian electricity market (AEMO) data — a human only needs to understand the tests.
 
+**Tutorial & Spec-Driven Workflow Site:** [djouallah.github.io/analytics-as-code](https://djouallah.github.io/analytics-as-code/) · **Live NEM Dashboard:** [nemtracker.github.io](https://nemtracker.github.io/)
+
 ![Architecture](doc/architecture.svg)
 
 Every stage hands off an open format, so engines are interchangeable:

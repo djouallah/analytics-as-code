@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Platform Gaps — Analytics as Code</title>
+  <meta name="description" content="Live-verified Microsoft Fabric, fabric-cli, and open-format ecosystem gaps encountered building analytics-as-code.">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="wrap wide">
+      <a class="brand" href="./">Analytics as Code</a>
+      <nav class="site-nav" aria-label="Main">
+        <a href="./">Overview</a>
+        <a href="tutorial.html">Tutorial</a>
+        <a href="architecture.html">Architecture</a>
+        <a class="active" href="bugs.html">Platform Gaps</a>
+        <a href="https://nemtracker.github.io/" target="_blank" rel="noopener">Live Dashboard ↗</a>
+        <a href="https://github.com/djouallah/analytics-as-code" target="_blank" rel="noopener">GitHub ↗</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <h1>Identified Platform &amp; Ecosystem Gaps</h1>
+    <p class="lead">
+      Every limitation below was hit and reproduced on real Fabric capacities while building this stack.
+      Tracked in Git at <a href="https://github.com/djouallah/analytics-as-code/blob/main/doc/BUGS.md"><code>doc/BUGS.md</code></a>.
+    </p>
+
+    <h2 class="no-rule">A. Microsoft Fabric Platform</h2>
+    <ul>
+      <li><strong>No OIDC federation between Fabric Workspace Identity and GitHub (biggest CI/CD pain point):</strong> Teams must still request separate Entra App Registrations from central IT instead of federating a Workspace Identity directly with GitHub OIDC.</li>
+      <li><strong>Python notebooks lack Fabric Environment support:</strong> Runs must <code>pip install</code> pinned packages on every execution.</li>
+      <li><strong>Python notebooks lack Azure CLI (<code>az</code>) support:</strong> Forces branching between <code>notebookutils.credentials.getToken(...)</code> inside Fabric and <code>az login</code> locally.</li>
+      <li><strong>Fabric Warehouse (<code>dwh</code>) Parquet layout:</strong> V-Order is on by default, but Warehouse writes many smaller files (~2M-row row groups) with no custom sort or row-group control for Direct Lake.</li>
+      <li><strong>Fabric Semantic Views preview (<code>POST .../semanticViews/{view}/publish?beta=true</code>):</strong>
+        <ul>
+          <li><em>Service Principal rejected as Free User (live-reproduced):</em> Calling <code>publish?beta=true</code> as an Entra Service Principal compiles <code>0.2.0.dev0</code> cleanly, then fails with <code>HTTP 400: Free User cannot apply model changes, upgrade to PowerBI Pro</code> (<code>--mode tmsl</code> via <code>fabric-cicd</code> works with the same SP).</li>
+          <li><em>Pinned to <code>0.2.0.dev0</code>:</em> Rejects Ossie <code>0.3.0.dev0</code> with <code>OSSIE_VERSION_MISMATCH</code>.</li>
+          <li><em>Extensions &amp; workspace limits:</em> Ignores <code>custom_extensions</code> (no <code>bothDirections</code>, <code>formatString</code>, <code>isHidden</code>), targets Lakehouses only, and blocks Git/deployment-pipeline/private-link workspaces.</li>
+        </ul>
+      </li>
+      <li><strong>Power BI REST <code>executeQueries</code> blocked for Service Principals:</strong> Returns HTTP 401 on Direct Lake SSO models, forcing XMLA (ADOMD.NET) for automated CI DAX checks.</li>
+    </ul>
+
+    <h2>B. <code>microsoft/fabric-cli</code> (<code>fab</code>)</h2>
+    <ul>
+      <li><a href="https://github.com/microsoft/fabric-cli/issues/317"><code>microsoft/fabric-cli#317</code></a> — No recursive local upload / <code>fab sync</code> (<code>fab cp -r</code> unsupported; worked around via ADLS SDK upload).</li>
+      <li><a href="https://github.com/microsoft/fabric-cli/issues/316"><code>microsoft/fabric-cli#316</code></a> — Running <code>fab job run-sch</code> twice creates duplicate enabled schedules (worked around via REST <code>PATCH</code>).</li>
+      <li><a href="https://github.com/microsoft/fabric-cli/issues/198"><code>microsoft/fabric-cli#198</code></a> — CI/CD ergonomics (<code>--wait</code>, <code>--json</code>, workspace GUID support).</li>
+    </ul>
+
+    <h2>C. Open-Format, Adapter &amp; Engine Ecosystem</h2>
+    <ul>
+      <li><strong>DuckDB Iceberg:</strong> <a href="https://github.com/duckdb/duckdb-iceberg/issues/1606"><code>duckdb/duckdb-iceberg#1606</code></a> (<code>write.parquet.row-groups-per-file</code> is a no-op; size-only rotation) and <a href="https://github.com/duckdb/duckdb-iceberg/issues/1842"><code>duckdb/duckdb-iceberg#1842</code></a> (orphan file removal not yet supported on Azure/OneLake).</li>
+      <li><strong><code>dbt-fabricspark</code>:</strong> Omits <code>dbt-spark</code> from declared dependencies; <code>1.13.5</code> breaks profiles omitting <code>database</code> (pin <code>1.13.4</code>); runs <code>OPTIMIZE</code> automatically unless <code>DBT_FABRICSPARK_SKIP_OPTIMIZE=true</code>.</li>
+      <li><strong>Polars / dbt v2 Fusion:</strong> <a href="https://github.com/dbt-labs/dbt/issues/17509"><code>dbt-labs/dbt#17509</code></a>, <a href="https://github.com/datamindedbe/dbt-polars/issues/82"><code>datamindedbe/dbt-polars#82</code></a>, <a href="https://github.com/pola-rs/polars/issues/31599"><code>pola-rs/polars#31599</code></a>.</li>
+    </ul>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap wide">
+      <div class="footer-links">
+        <a href="./">Overview</a>
+        <a href="tutorial.html">Tutorial</a>
+        <a href="architecture.html">Architecture</a>
+        <a href="https://github.com/djouallah/analytics-as-code">GitHub</a>
+      </div>
+      <span>MIT License · Analytics as Code</span>
+    </div>
+  </footer>
+</body>
+</html>

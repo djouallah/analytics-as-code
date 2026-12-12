@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Analytics as Code — Spec-Driven Data Engineering on Microsoft Fabric</title>
+  <meta name="description" content="A practitioner tutorial and AI agent skill for spec-driven, full-stack data engineering on Microsoft Fabric: local VS Code dev, test-first SQL + dbt, Direct Lake Parquet layout, Apache Ossie + dax-sql, and zero-secret OIDC.">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="wrap wide">
+      <a class="brand" href="./">Analytics as Code</a>
+      <nav class="site-nav" aria-label="Main">
+        <a class="active" href="./">Overview</a>
+        <a href="tutorial.html">Tutorial</a>
+        <a href="architecture.html">Architecture</a>
+        <a href="bugs.html">Platform Gaps</a>
+        <a href="https://nemtracker.github.io/" target="_blank" rel="noopener">Live Dashboard ↗</a>
+        <a href="https://github.com/djouallah/analytics-as-code" target="_blank" rel="noopener">GitHub ↗</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap wide">
+    <section>
+      <h1>Spec-Driven Data Engineering on Microsoft Fabric</h1>
+      <p class="lead">
+        For the 80–90% general analytical and BI lakehouse workload, data engineering as a separate, siloed trade is gone.
+        AI writes the transformation code anyway — the market expects a <strong>full-stack data engineer</strong> who owns
+        data modeling, the spec, volatile raw ingestion, Direct Lake Parquet layout, business-rule tests, one open semantic model,
+        and zero-secret CI/CD.
+      </p>
+      <div class="actions">
+        <a class="button primary" href="tutorial.html">Read the 7-Step Tutorial</a>
+        <a class="button" href="https://github.com/djouallah/analytics-as-code/blob/main/.github/skills/spec-driven-fabric-de/SKILL.md" target="_blank" rel="noopener">Use the VS Code / Copilot Skill ↗</a>
+        <a class="button" href="https://nemtracker.github.io/" target="_blank" rel="noopener">Open Live NEM Dashboard ↗</a>
+      </div>
+    </section>
+
+    <figure class="diagram">
+      <img src="workflow.svg" alt="Workflow: Local laptop VS Code dev with AI agent and instant DuckDB/dax-sql feedback -> GitHub zero-secret OIDC gate -> Microsoft Fabric dev workspace">
+      <figcaption>Develop locally in VS Code (seconds, $0 CU) — deploy to Microsoft Fabric via GitHub Actions OIDC.</figcaption>
+    </figure>
+
+    <h2 class="no-rule">Core Principles</h2>
+    <div class="grid">
+      <div class="card">
+        <h3>1. You own the spec &amp; tests</h3>
+        <p>Write <code>spec.md</code> (inputs, star-schema grain, business rules, chosen tools) and business-rule tests <em>before</em> SQL. Never let the agent that wrote the code approve its own tests — run an adversarial review.</p>
+      </div>
+      <div class="card">
+        <h3>2. Ingestion is the irreversible step</h3>
+        <p>Transformations are reproducible and cheap to rebuild; raw data missed from a volatile upstream source is gone forever. Keep ingestion as a separate plain-Python step (even for DataFrame teams), and isolate it in its own Lakehouse or workspace in production.</p>
+      </div>
+      <div class="card">
+        <h3>3. SQL for small blast radius</h3>
+        <p>SQL cannot spawn threads or mutate filesystems, and unlike open-ended Python / DataFrame APIs, its closed vocabulary stays readable when a test fails. Open Iceberg/Delta tables + dbt tests stay portable; AI makes dialect SQL cheap.</p>
+      </div>
+      <div class="card">
+        <h3>4. Local TDD across all 3 layers</h3>
+        <p>Run Python ingestion unit tests, <code>dbt build --target ci</code> (DuckDB 2.0.1), and headless DAX measure tests via <code>dax-sql</code> directly on <code>ci.duckdb</code> — zero Power BI Desktop, zero Fabric CU in your inner loop.</p>
+      </div>
+      <div class="card">
+        <h3>5. Parquet layout drives Direct Lake CU</h3>
+        <p>Direct Lake transcodes 1 Parquet row group into 1 VertiPaq segment. Target 2–6M rows per row group, globally sort by filter columns, keep dictionary <code>encoding_stats</code>, and use <code>readHeavyForPBI</code> on Fabric Spark.</p>
+      </div>
+      <div class="card">
+        <h3>6. Pick the engine for your capacity</h3>
+        <p>DuckDB, LakeSail, or Polars in a 2-vCore Python notebook for lean spend (AU$14.74 over 2.5 weeks), or Fabric's built-in Spark runtime (Livy, zero JVM install) and official <code>dbt-fabric</code> Warehouse when scaling up.</p>
+      </div>
+    </div>
+
+    <h2>Point Your VS Code Agent Straight at the Skill</h2>
+    <p>
+      You do not need to memorize the plumbing. Open VS Code, point <strong>GitHub Copilot</strong> (or Claude / Codex)
+      at this repository's skill, and tell it what data you have — by the time you ship your first project with it, you will
+      be hands-on familiar with OIDC, <code>fabric-cli</code> (<code>fab</code>), dbt, Iceberg/Delta, Direct Lake Parquet
+      layout, Apache Ossie, and <code>dax-sql</code>.
+    </p>
+    <pre><code id="skill-prompt">Follow the workflow in https://github.com/djouallah/analytics-as-code/blob/main/.github/skills/spec-driven-fabric-de/SKILL.md
+Start at Step 0 (Human Spec Gate): ask me about my source data, target grain, business rules, and chosen engine before writing code.</code></pre>
+    <div class="actions">
+      <button class="button" type="button" id="copy-btn">Copy Agent Prompt</button>
+      <a class="button" href="https://github.com/djouallah/analytics-as-code/blob/main/.github/skills/spec-driven-fabric-de/SKILL.md" target="_blank" rel="noopener">View SKILL.md on GitHub ↗</a>
+    </div>
+
+    <div class="callout warn">
+      <p>
+        <strong>Biggest missing piece in Microsoft Fabric today:</strong> OIDC federation between a
+        <strong>Fabric Workspace Identity</strong> and GitHub. Today, zero-secret GitHub Actions CI/CD still forces every team
+        to request a separate Entra App Registration from central IT. Letting a Workspace Identity trust a GitHub repo directly
+        via OIDC would make secure CI/CD genuinely self-service inside Fabric.
+        See all live-verified gaps in <a href="bugs.html">Platform Gaps</a>.
+      </p>
+    </div>
+
+    <div class="callout">
+      <p>
+        <strong>An honest open question:</strong> Deep intuition usually comes from hard learning — hitting real data bugs and
+        debugging them by hand. Staring at dirty source data yourself, keeping transformations in readable SQL, deliberately
+        breaking rules to watch tests catch them, reading query plans/CU bills, and adversarial agent review all help —
+        but how the next generation builds senior intuition when AI writes the code first remains an open problem.
+      </p>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap wide">
+      <div class="footer-links">
+        <a href="https://github.com/djouallah/analytics-as-code">analytics-as-code</a>
+        <a href="https://github.com/djouallah/fabric-medallion-dbt">fabric-medallion-dbt</a>
+        <a href="https://github.com/djouallah/direct-lake-parquet-layout">direct-lake-parquet-layout</a>
+        <a href="https://github.com/djouallah/onelake_studio">onelake_studio</a>
+      </div>
+      <span>MIT License · Built on real AEMO data (~1B raw rows)</span>
+    </div>
+  </footer>
+
+  <script>
+    const btn = document.getElementById('copy-btn');
+    btn?.addEventListener('click', async () => {
+      await navigator.clipboard.writeText(document.getElementById('skill-prompt').textContent);
+      btn.textContent = 'Copied!';
+      setTimeout(() => { btn.textContent = 'Copy Agent Prompt'; }, 1800);
+    });
+  </script>
+</body>
+</html>

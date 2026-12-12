@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Architecture — Analytics as Code</title>
+  <meta name="description" content="Open-format handoffs, multi-engine dbt layout, and 3 supported front-end clients in djouallah/analytics-as-code.">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="wrap wide">
+      <a class="brand" href="./">Analytics as Code</a>
+      <nav class="site-nav" aria-label="Main">
+        <a href="./">Overview</a>
+        <a href="tutorial.html">Tutorial</a>
+        <a class="active" href="architecture.html">Architecture</a>
+        <a href="bugs.html">Platform Gaps</a>
+        <a href="https://nemtracker.github.io/" target="_blank" rel="noopener">Live Dashboard ↗</a>
+        <a href="https://github.com/djouallah/analytics-as-code" target="_blank" rel="noopener">GitHub ↗</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap wide">
+    <h1>Architecture</h1>
+    <p class="lead">
+      Every stage hands off an open format (Parquet archive log → Iceberg/Delta tables → Apache Ossie YAML),
+      so compute engines, semantic model consumers, and AI coding agents stay completely interchangeable.
+    </p>
+
+    <figure class="diagram">
+      <img src="architecture.svg" alt="Analytics as Code end-to-end data architecture">
+      <figcaption>End-to-end open-format pipeline: Python ingestion → dbt → Iceberg → dbt tests → Apache Ossie → Power BI, Web &amp; Agents.</figcaption>
+    </figure>
+
+    <h2>Repository Layout</h2>
+    <pre><code>analytics-as-code/
+├── spec.md                       # Human-owned spec (inputs, grain, business rules, tools)
+├── ingestion/                    # Stage 1: Engine-neutral Python downloader + Parquet log + unit tests
+├── dbt/                          # Stage 2 &amp; 3: Multi-engine SQL (duckdb/, spark/, polars/), runners/, requirements/, 146 tests
+├── catalog/                      # OneLake Iceberg maintenance (maintain.py), rebuilds, Direct Lake Parquet layout check
+├── fabric/                       # fab CLI deploy orchestrator (deploy.py) &amp; Fabric items/ (Lakehouse, Notebook, Pipelines)
+├── semantic_model/               # Stage 4: Single Apache Ossie model (ossie.yaml) + dax-sql CI check + deploy/XMLA scripts
+├── front_end/                    # Stage 5: Shared dashboard UI (shared/), 3 clients/, build/, and parity/ suite
+├── website/                      # This tutorial site (published to djouallah.github.io/analytics-as-code/)
+└── .github/
+    ├── skills/spec-driven-fabric-de/SKILL.md   # Reusable VS Code / GitHub Copilot agent skill
+    └── workflows/                              # Focused CI/CD workflows (zero secrets via OIDC)</code></pre>
+
+    <h2>Three Supported Front-End Clients (One Shared UI, One Semantic Model)</h2>
+    <table>
+      <thead>
+        <tr><th>Client</th><th>Folder</th><th>Audience</th><th>Engine</th><th>Data Source</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>GitHub Pages</strong></td>
+          <td><code>front_end/clients/github_pages_duckdb/</code></td>
+          <td>Public (<a href="https://nemtracker.github.io/">nemtracker.github.io</a>)</td>
+          <td>DuckDB-WASM 2.0.1</td>
+          <td>Exported <code>.duckdb</code> copies of <code>mart</code> tables (serves <code>/</code> DAX objects &amp; <code>/sql/</code>)</td>
+        </tr>
+        <tr>
+          <td><strong>Fabric App — Iceberg</strong></td>
+          <td><code>front_end/clients/fabric_apps/duckdb_iceberg/</code></td>
+          <td>Internal (Fabric SSO)</td>
+          <td>DuckDB-WASM 2.0.1</td>
+          <td>OneLake Iceberg <code>mart</code> tables directly via read-only SAS + OPFS cache</td>
+        </tr>
+        <tr>
+          <td><strong>Fabric App — VertiPaq</strong></td>
+          <td><code>front_end/clients/fabric_apps/powerbi_vertipaq/</code></td>
+          <td>Internal (Fabric SSO)</td>
+          <td>Power BI Direct Lake</td>
+          <td>Deployed <code>nem</code> semantic model via Rayfin connector (no DuckDB/SQL)</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <p>
+      Deep dive: <a href="https://github.com/djouallah/analytics-as-code/blob/main/doc/ARCHITECTURE.md"><code>doc/ARCHITECTURE.md</code></a>
+      and <a href="https://github.com/djouallah/analytics-as-code/blob/main/front_end/README.md"><code>front_end/README.md</code></a>.
+    </p>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap wide">
+      <div class="footer-links">
+        <a href="./">Overview</a>
+        <a href="tutorial.html">Tutorial</a>
+        <a href="bugs.html">Platform Gaps</a>
+        <a href="https://github.com/djouallah/analytics-as-code">GitHub</a>
+      </div>
+      <span>MIT License · Analytics as Code</span>
+    </div>
+  </footer>
+</body>
+</html>
