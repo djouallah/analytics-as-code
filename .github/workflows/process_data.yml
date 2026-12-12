@@ -9,11 +9,12 @@ name: Process Data
 #     AEMO returned fewer than download_limit new daily files
 # so the cadence is a choice of freshness, not of cost.
 #
-# The hourly schedule is Fabric's since 2026-11-24: the Python notebook `run` on power, called by
-# the pipeline `run_pipeline` (fabric_items/, installed by deploy_fabric.yml). This stays for
-# its dispatch inputs (rebuild, debug, backfill_rooftop). It writes the same catalog, and
-# nothing serialises it with the Fabric run: dispatch it when run_pipeline is not running.
+# Runs hourly on GitHub Actions using LakeSail (`sail` by default; `duckdb` selectable on
+# dispatch). File download (`stg_csv_archive_log`) stays on DuckDB; Sail runs the landing
+# and mart transformations against the same OneLake Iceberg tables.
 on:
+  schedule:
+    - cron: '0 * * * *'
   workflow_dispatch:
     inputs:
       download_limit:
@@ -36,10 +37,10 @@ on:
       engine:
         description: 'Transformation engine (file download stays on DuckDB)'
         type: choice
-        default: duckdb
+        default: sail
         options:
-          - duckdb
           - sail
+          - duckdb
 
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
@@ -84,16 +85,17 @@ jobs:
       download_limit: ${{ inputs.download_limit || '200' }}
       # Files turned into fact rows per feed per run (read by the fact models' pre-hooks).
       process_limit: ${{ inputs.process_limit || '300' }}
+      ENGINE: ${{ inputs.engine || 'sail' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
           cache: pip
-          cache-dependency-path: requirements.txt
+          cache-dependency-path: requirements*.txt
       - run: pip install -r requirements.txt
       - name: Install Sail packages
-        if: inputs.engine == 'sail'
+        if: env.ENGINE == 'sail'
         run: pip install -r requirements-sail.txt
       - name: Cache DuckDB extensions
         # Extension binaries sit in a folder per duckdb version: a newer duckdb installs its own.
@@ -121,12 +123,12 @@ jobs:
           REBUILD_TABLE: ${{ inputs.rebuild }}
         run: python scripts/rebuild_table.py
       - name: Process data
-        if: inputs.engine != 'sail'
+        if: env.ENGINE != 'sail'
         # The download, the landing facts and the two dimensions the mart tables are built
         # from. The mart tables are the next step.
         run: dbt ${{ inputs.debug && '--debug' || '' }} run --target prod --project-dir dbt --profiles-dir dbt --exclude tag:powerbi
       - name: Build the Power BI tables
-        if: inputs.engine != 'sail'
+        if: env.ENGINE != 'sail'
         # The mart tables (tag powerbi), built from the facts above: what the semantic model
         # reads, and so Power BI and the dashboard. A failure fails the job.
         timeout-minutes: ${{ inputs.backfill_rooftop && 85 || 45 }}
@@ -135,14 +137,14 @@ jobs:
           dbt ${{ inputs.debug && '--debug' || '' }} run --target prod --project-dir dbt --profiles-dir dbt --select tag:powerbi
           ${{ inputs.backfill_rooftop && '--vars "{backfill_rooftop: true}"' || '' }}
       - name: Download AEMO files (DuckDB)
-        if: inputs.engine == 'sail'
+        if: env.ENGINE == 'sail'
         # File download stays an independent DuckDB task; Sail runs the transformations below.
         run: dbt ${{ inputs.debug && '--debug' || '' }} run --target prod --project-dir dbt --profiles-dir dbt --select stg_csv_archive_log
       - name: Process data (Sail)
-        if: inputs.engine == 'sail'
+        if: env.ENGINE == 'sail'
         run: python scripts/run_sail.py ${{ inputs.debug && '--debug' || '' }} run --exclude stg_csv_archive_log tag:powerbi
       - name: Build the Power BI tables (Sail)
-        if: inputs.engine == 'sail'
+        if: env.ENGINE == 'sail'
         timeout-minutes: ${{ inputs.backfill_rooftop && 85 || 45 }}
         run: >-
           python scripts/run_sail.py ${{ inputs.debug && '--debug' || '' }} run --select tag:powerbi
