@@ -1,5 +1,5 @@
 -- DUID dimension (Sail): exact same 18 columns, types, casing, normalization and merge
--- semantics (insert new, update changed, delete nothing) as dbt/models/dimensions/dim_duid.sql.
+-- semantics (insert new, update changed, delete nothing) as dbt/models/duckdb/dimensions/dim_duid.sql.
 {%- set columns = ['DUID', 'Region', 'FuelSourceDescriptor', 'Participant', 'State', 'latitude',
                    'longitude', 'StationName', 'TechnologyType', 'RegCapMW', 'MaxCapMW',
                    'StorageMWh', 'Renewable', 'Classification', 'CO2eFactor', 'Storage', 'Plant',

@@ -1,4 +1,4 @@
--- Regions dimension (Sail): exact same schema and logic as dbt/models/dimensions/dim_region.sql.
+-- Regions dimension (Sail): exact same schema and logic as dbt/models/duckdb/dimensions/dim_region.sql.
 {{ config(
     materialized='incremental',
     incremental_strategy='merge',

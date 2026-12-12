@@ -1,5 +1,5 @@
 -- The 288 five-minute times of a day (Sail): exact same schema as
--- dbt/models/dimensions/dim_time.sql.
+-- dbt/models/duckdb/dimensions/dim_time.sql.
 {{ config(
     materialized='incremental',
     incremental_strategy='merge',

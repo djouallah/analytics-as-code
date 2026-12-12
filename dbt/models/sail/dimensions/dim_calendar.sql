@@ -1,5 +1,5 @@
 -- Calendar dimension (Sail): exact same schema and range (2018-03-06 to current_date + 2 years)
--- as dbt/models/dimensions/dim_calendar.sql.
+-- as dbt/models/duckdb/dimensions/dim_calendar.sql.
 {{ config(
     materialized='incremental',
     incremental_strategy='append'

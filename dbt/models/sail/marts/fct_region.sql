@@ -1,5 +1,5 @@
 -- Regional 5-minute price, demand, net interchange & semi-scheduled wind/solar (Sail): exact
--- same Iceberg schema, types and logic as dbt/models/marts/fct_region.sql.
+-- same Iceberg schema, types and logic as dbt/models/duckdb/marts/fct_region.sql.
 {{ config(
     materialized='incremental',
     incremental_strategy='merge',

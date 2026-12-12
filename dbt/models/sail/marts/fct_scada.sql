@@ -1,5 +1,5 @@
 -- Generation SCADA from the daily AEMO files (Sail): exact same Iceberg schema and grain as
--- dbt/models/marts/fct_scada.sql.
+-- dbt/models/duckdb/marts/fct_scada.sql.
 {%- set csv_cols = [
     'I', 'UNIT', 'XX', 'VERSION',
     'SETTLEMENTDATE', 'RUNNO', 'DUID', 'INTERVENTION',

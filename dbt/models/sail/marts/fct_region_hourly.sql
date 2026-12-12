@@ -1,5 +1,5 @@
 -- Average price per region, whole month and hour of day (Sail): exact same Iceberg schema,
--- types and logic as dbt/models/marts/fct_region_hourly.sql.
+-- types and logic as dbt/models/duckdb/marts/fct_region_hourly.sql.
 {{ config(
     materialized='incremental',
     incremental_strategy='merge',

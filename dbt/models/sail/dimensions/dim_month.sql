@@ -1,5 +1,5 @@
 -- Whole months dimension (Sail): exact same schema and logic as
--- dbt/models/dimensions/dim_month.sql.
+-- dbt/models/duckdb/dimensions/dim_month.sql.
 {{ config(
     materialized='incremental',
     incremental_strategy='merge',

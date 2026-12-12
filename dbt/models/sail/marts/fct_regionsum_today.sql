@@ -1,5 +1,5 @@
 -- Intraday 5-minute DispatchIS REGIONSUM (v9) (Sail): exact same Iceberg schema and grain as
--- dbt/models/marts/fct_regionsum_today.sql.
+-- dbt/models/duckdb/marts/fct_regionsum_today.sql.
 {%- set csv_cols = [
     'I', 'DISPATCH', 'REC', 'xx',
     'SETTLEMENTDATE', 'RUNNO', 'REGIONID', 'DISPATCHINTERVAL', 'INTERVENTION', 'TOTALDEMAND',

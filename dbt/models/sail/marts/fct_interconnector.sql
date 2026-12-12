@@ -1,5 +1,5 @@
 -- Interconnector flow & limits per 5 minutes (Sail): exact same Iceberg schema, types and
--- logic as dbt/models/marts/fct_interconnector.sql.
+-- logic as dbt/models/duckdb/marts/fct_interconnector.sql.
 {{ config(
     materialized='incremental',
     incremental_strategy='merge',

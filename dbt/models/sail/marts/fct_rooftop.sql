@@ -1,5 +1,5 @@
 -- Rooftop solar per region and half hour with half-hour average price (Sail): exact same
--- Iceberg schema, types and logic as dbt/models/marts/fct_rooftop.sql.
+-- Iceberg schema, types and logic as dbt/models/duckdb/marts/fct_rooftop.sql.
 {{ config(
     materialized='incremental',
     incremental_strategy='merge',

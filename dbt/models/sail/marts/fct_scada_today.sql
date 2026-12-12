@@ -1,5 +1,5 @@
 -- Intraday 5-minute SCADA (Sail): exact same Iceberg schema and grain as
--- dbt/models/marts/fct_scada_today.sql.
+-- dbt/models/duckdb/marts/fct_scada_today.sql.
 {%- set csv_cols = ['I', 'DISPATCH', 'UNIT_SCADA', 'xx', 'SETTLEMENTDATE', 'DUID', 'SCADAVALUE', 'LASTCHANGED'] -%}
 
 {{ config(

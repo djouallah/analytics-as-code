@@ -1,5 +1,5 @@
 -- Daily average price, demand and net interchange per region (Sail): exact same Iceberg
--- schema, types and logic as dbt/models/marts/fct_region_daily.sql.
+-- schema, types and logic as dbt/models/duckdb/marts/fct_region_daily.sql.
 {{ config(
     materialized='incremental',
     incremental_strategy='merge',

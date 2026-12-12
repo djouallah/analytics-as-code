@@ -1,5 +1,5 @@
 -- Interconnector links dimension (Sail): exact same schema and logic as
--- dbt/models/dimensions/dim_interconnector.sql.
+-- dbt/models/duckdb/dimensions/dim_interconnector.sql.
 {{ config(
     materialized='incremental',
     incremental_strategy='merge',

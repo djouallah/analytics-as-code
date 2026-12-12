@@ -14,11 +14,12 @@
 - **Run (Sail transformation target):** `python scripts/run_sail.py run --exclude stg_csv_archive_log tag:powerbi`
   and `python scripts/run_sail.py run --select tag:powerbi` (install `requirements-sail.txt`
   alongside `requirements.txt`, same OneLake env vars). Writes the exact same `landing`/`mart`
-  Iceberg tables (`dbt/models/sail/` gated by `target.type == 'spark'`, shared
-  `dbt/models/_{staging,dimensions,marts}.yml` patch files, same `landing.processed_files`
-  watermark and UTC timezone). File download (`stg_csv_archive_log`), `dbt test` (`test_pipeline`),
-  and table maintenance (`scripts/maintain.py`) stay independent on DuckDB so switching engines
-  only swaps the transformation layer and DuckDB tests verify Sail's output.
+  Iceberg tables (`dbt/models/duckdb/` gated by `target.type == 'duckdb'`, `dbt/models/sail/`
+  gated by `target.type == 'spark'`, shared `dbt/models/_{staging,dimensions,marts}.yml` patch
+  files, same `landing.processed_files` watermark and UTC timezone). File download
+  (`stg_csv_archive_log`), `dbt test` (`test_pipeline`), and table maintenance
+  (`scripts/maintain.py`) stay independent on DuckDB so switching engines only swaps the
+  transformation layer and DuckDB tests verify Sail's output.
 - **Layout:** the dbt project is `dbt/` (`dbt_project.yml`, `profiles.yml`, `models/`, `macros/`,
   `tests/`; at the top of the repo until 2026-10-28), the front end `front_end/`, the semantic
   model `semantic_model/`. `requirements.txt` and `requirements-sail.txt` stay at the top: the

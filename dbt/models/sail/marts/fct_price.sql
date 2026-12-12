@@ -1,5 +1,5 @@
 -- Regional price & demand from the daily AEMO files (Sail): exact same Iceberg schema and grain
--- as dbt/models/marts/fct_price.sql.
+-- as dbt/models/duckdb/marts/fct_price.sql.
 {%- set csv_cols = [
     'I', 'UNIT', 'XX', 'VERSION',
     'SETTLEMENTDATE', 'RUNNO', 'REGIONID', 'INTERVENTION',

@@ -1,5 +1,5 @@
 -- Output energy per unit, whole month and hour of day (Sail): exact same Iceberg schema,
--- types and logic as dbt/models/marts/fct_summary_hourly.sql.
+-- types and logic as dbt/models/duckdb/marts/fct_summary_hourly.sql.
 {{ config(
     materialized='incremental',
     incremental_strategy='merge',

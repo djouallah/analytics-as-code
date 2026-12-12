@@ -1,6 +1,6 @@
 -- Curtailed and available energy per region, day and fuel (Sail): exact same Iceberg schema,
 -- types and full row-replacing merge (update changed, insert new, delete stale 'aemo' rows)
--- as dbt/models/marts/fct_curtailment_region.sql.
+-- as dbt/models/duckdb/marts/fct_curtailment_region.sql.
 {{ config(
     materialized='incremental',
     incremental_strategy='merge',

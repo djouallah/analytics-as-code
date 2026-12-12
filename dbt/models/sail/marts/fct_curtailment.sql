@@ -1,5 +1,5 @@
 -- Curtailed energy per semi-scheduled unit and whole day (Sail): exact same Iceberg schema,
--- types and logic as dbt/models/marts/fct_curtailment.sql.
+-- types and logic as dbt/models/duckdb/marts/fct_curtailment.sql.
 {{ config(
     materialized='incremental',
     incremental_strategy='merge',

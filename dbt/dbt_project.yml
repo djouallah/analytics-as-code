@@ -34,21 +34,20 @@ on-run-start:
 
 models:
   iceberg_as_code:
-    # One SQL dialect tree enabled per target; the shared _staging.yml, _dimensions.yml and
-    # _marts.yml patch files sit directly under models/ so they document and test whichever
-    # tree is enabled without being gated off.
-    staging:
+    # One SQL dialect tree enabled per target (duckdb/ or sail/); the shared _staging.yml,
+    # _dimensions.yml and _marts.yml patch files sit directly under models/ so they document
+    # and test whichever tree is enabled without being gated off.
+    duckdb:
       +enabled: "{{ target.type == 'duckdb' }}"
-      +materialized: view
-      +schema: landing
-    dimensions:
-      +enabled: "{{ target.type == 'duckdb' }}"
-      +materialized: table
-      +schema: mart
-    marts:
-      +enabled: "{{ target.type == 'duckdb' }}"
-      +materialized: incremental
-      +schema: landing
+      staging:
+        +materialized: view
+        +schema: landing
+      dimensions:
+        +materialized: table
+        +schema: mart
+      marts:
+        +materialized: incremental
+        +schema: landing
     sail:
       +enabled: "{{ target.type == 'spark' }}"
       +file_format: iceberg

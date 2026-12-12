@@ -6,7 +6,7 @@
 
 -- Power BI-facing summary at (date, time, DUID) (Sail): exact same Iceberg schema,
 -- DECIMAL(18, 4) types, UTC cutoff timestamp, rooftop interpolation and date-range scoping
--- as dbt/models/marts/fct_summary.sql.
+-- as dbt/models/duckdb/marts/fct_summary.sql.
 {{ config(
     materialized='incremental',
     incremental_strategy='merge',

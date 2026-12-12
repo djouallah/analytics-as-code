@@ -1,5 +1,5 @@
 -- Rooftop solar ROOFTOP_PV_ACTUAL (current + weekly + monthly MMSDM archive) (Sail): exact
--- same Iceberg schema and grain as dbt/models/marts/fct_rooftop_pv.sql. Keeps I rows in the
+-- same Iceberg schema and grain as dbt/models/duckdb/marts/fct_rooftop_pv.sql. Keeps I rows in the
 -- stage so each file's QI/LASTCHANGED column order (swapped from 2024-08) is detected per file.
 {%- set csv_cols = [
     'I', 'ROOFTOP', 'REC', 'VERSION',

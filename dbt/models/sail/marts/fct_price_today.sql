@@ -1,5 +1,5 @@
 -- Intraday 5-minute DispatchIS PRICE (Sail): exact same Iceberg schema and grain as
--- dbt/models/marts/fct_price_today.sql.
+-- dbt/models/duckdb/marts/fct_price_today.sql.
 {%- set csv_cols = [
     'I', 'DISPATCH', 'PRICE', 'xx', 'SETTLEMENTDATE', 'RUNNO',
     'REGIONID', 'DISPATCHINTERVAL', 'INTERVENTION', 'RRP', 'EEP', 'ROP',

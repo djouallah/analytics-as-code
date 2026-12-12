@@ -1,5 +1,5 @@
 -- Daily energy and revenue per unit (Sail): exact same Iceberg schema, types and logic as
--- dbt/models/marts/fct_summary_daily.sql.
+-- dbt/models/duckdb/marts/fct_summary_daily.sql.
 {{ config(
     materialized='incremental',
     incremental_strategy='merge',

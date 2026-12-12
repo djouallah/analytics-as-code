@@ -1,5 +1,5 @@
 -- Interconnector flows & limits (DispatchIS + monthly MMSDM archive) (Sail): exact same
--- Iceberg schema and grain as dbt/models/marts/fct_interconnector_today.sql.
+-- Iceberg schema and grain as dbt/models/duckdb/marts/fct_interconnector_today.sql.
 {%- set csv_cols = [
     'I', 'DISPATCH', 'REC', 'xx', 'SETTLEMENTDATE', 'RUNNO', 'INTERCONNECTORID',
     'DISPATCHINTERVAL', 'INTERVENTION', 'METEREDMWFLOW', 'MWFLOW', 'MWLOSSES',
