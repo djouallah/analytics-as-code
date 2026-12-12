@@ -9,10 +9,10 @@ name: Process Data
 #     AEMO returned fewer than download_limit new daily files
 # so the cadence is a choice of freshness, not of cost.
 #
-# Runs hourly on GitHub Actions using LakeSail (`sail` by default; `duckdb` selectable on
-# dispatch). File download (`ingestion/ingest.py`) is engine-neutral (obstore + pyarrow +
-# python-calamine, no DuckDB); Sail or DuckDB then runs the landing and mart transformations
-# against the same OneLake Iceberg tables.
+# Runs hourly on GitHub Actions using LakeSail (`sail` by default; `duckdb` or `velox`
+# selectable on dispatch). File download (`ingestion/ingest.py`) is engine-neutral
+# (obstore + pyarrow + python-calamine, no DuckDB); Sail, Velox (Spark + Gluten/Velox) or
+# DuckDB then runs the landing and mart transformations against the same OneLake Iceberg tables.
 on:
   schedule:
     - cron: '0 * * * *'
@@ -42,6 +42,7 @@ on:
         options:
           - sail
           - duckdb
+          - velox
 
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
@@ -99,13 +100,36 @@ jobs:
       - name: Install ingestion packages
         run: pip install -r ingestion/requirements.txt
       - name: Install DuckDB packages
-        if: env.ENGINE != 'sail' || (github.event_name == 'workflow_dispatch' && inputs.rebuild != '')
+        if: env.ENGINE == 'duckdb' || (github.event_name == 'workflow_dispatch' && inputs.rebuild != '')
         run: pip install -r requirements.txt
       - name: Install Sail packages
         if: env.ENGINE == 'sail'
         run: pip install -r requirements-sail.txt
+      - name: Install Velox packages
+        if: env.ENGINE == 'velox'
+        run: pip install -r requirements-velox.txt
+      - name: Set up Java 17 (Velox)
+        if: env.ENGINE == 'velox'
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Cache Ivy & Gluten jars (Velox)
+        if: env.ENGINE == 'velox'
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.ivy2
+            ~/.ivy2.5.2
+            ~/.m2/repository
+          key: ivy-spark41-iceberg112-v1
+      - name: Prepare Spark/Velox spill dir
+        if: env.ENGINE == 'velox'
+        run: |
+          sudo mkdir -p /mnt/spark_spill && sudo chown "$USER" /mnt/spark_spill
+          echo "SPARK_LOCAL_DIRS=/mnt/spark_spill" >> "$GITHUB_ENV"
       - name: Cache DuckDB extensions
-        if: env.ENGINE != 'sail' || (github.event_name == 'workflow_dispatch' && inputs.rebuild != '')
+        if: env.ENGINE == 'duckdb' || (github.event_name == 'workflow_dispatch' && inputs.rebuild != '')
         # Extension binaries sit in a folder per duckdb version: a newer duckdb installs its own.
         uses: actions/cache@v4
         with:
@@ -134,12 +158,12 @@ jobs:
         # Engine-neutral ingestion (obstore + pyarrow + python-calamine, no DuckDB).
         run: python ingestion/ingest.py
       - name: Process data
-        if: env.ENGINE != 'sail'
+        if: env.ENGINE == 'duckdb'
         # The landing facts and the two dimensions the mart tables are built from.
         # The mart tables are the next step.
         run: dbt ${{ inputs.debug && '--debug' || '' }} run --target prod --project-dir dbt --profiles-dir dbt --exclude tag:powerbi
       - name: Build the Power BI tables
-        if: env.ENGINE != 'sail'
+        if: env.ENGINE == 'duckdb'
         # The mart tables (tag powerbi), built from the facts above: what the semantic model
         # reads, and so Power BI and the dashboard. A failure fails the job.
         timeout-minutes: ${{ inputs.backfill_rooftop && 85 || 45 }}
@@ -155,4 +179,13 @@ jobs:
         timeout-minutes: ${{ inputs.backfill_rooftop && 85 || 45 }}
         run: >-
           python scripts/run_sail.py ${{ inputs.debug && '--debug' || '' }} run --select tag:powerbi
+          ${{ inputs.backfill_rooftop && '--vars "{backfill_rooftop: true}"' || '' }}
+      - name: Process data (Velox)
+        if: env.ENGINE == 'velox'
+        run: python scripts/run_velox.py ${{ inputs.debug && '--debug' || '' }} run --exclude tag:powerbi
+      - name: Build the Power BI tables (Velox)
+        if: env.ENGINE == 'velox'
+        timeout-minutes: ${{ inputs.backfill_rooftop && 85 || 45 }}
+        run: >-
+          python scripts/run_velox.py ${{ inputs.debug && '--debug' || '' }} run --select tag:powerbi
           ${{ inputs.backfill_rooftop && '--vars "{backfill_rooftop: true}"' || '' }}

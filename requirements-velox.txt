@@ -1,0 +1,10 @@
+# Apache Spark + Gluten/Velox transformation target: dbt-spark `method: session` on a local
+# Spark 4.1.1 session with the Apache Gluten/Velox nightly bundle (no DuckDB needed).
+#
+# dbt-spark WITHOUT the [session] extra: all it adds is an unpinned pyspark requirement, and
+# the Gluten nightly bundle is tested against pyspark==4.1.1 specifically.
+dbt-core==1.12.5
+dbt-spark==1.11.1
+pyspark==4.1.1
+azure-identity>=1.19
+azure-storage-file-datalake>=12.20

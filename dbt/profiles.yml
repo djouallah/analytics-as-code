@@ -123,3 +123,15 @@ iceberg_as_code:
       host: localhost
       schema: "{{ env_var('DBT_SCHEMA', 'mart') }}"
       threads: 1
+
+    # Apache Spark + Gluten/Velox via dbt-spark `method: session`, running the exact same
+    # dbt/models/spark/ SQL against the exact same OneLake Iceberg catalog (`iceberg_catalog`).
+    # scripts/run_velox.py starts the local SparkSession with the Gluten/Velox bundle, attaches
+    # the OneLake catalog as default, signs a 1-hour OneLake SAS for Velox + hadoop-azure, and
+    # invokes dbt in-process so `method: session`'s getOrCreate() picks up that live session.
+    velox:
+      type: spark
+      method: session
+      host: localhost
+      schema: "{{ env_var('DBT_SCHEMA', 'mart') }}"
+      threads: 1
