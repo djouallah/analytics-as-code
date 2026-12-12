@@ -26,7 +26,7 @@ Never invent business rules, target grain, or production workspace IDs. Before s
    - `sail` or `polars` — single-node Rust engines on OneLake Iceberg
    - `fabricspark` — managed Fabric built-in Spark runtime over Livy (**never** install Spark/JVM/JARs locally; writes Delta)
    - `dwh` — Fabric Warehouse via Microsoft's official `dbt-fabric` T-SQL adapter
-5. **DEV workspace & target Lakehouse/Warehouse names** (never target PROD from a local machine).
+5. **Deployment topology & target workspace:** Solo developer (local Git + `az login` + `fabric/deploy.py` directly from laptop, no GitHub required) vs. Team/Production (PR checks + OIDC Service Principal CI/CD, never targeting PROD from a laptop), plus workspace & Lakehouse/Warehouse names.
 
 Write or update `spec.md` and confirm it before generating code.
 
@@ -103,14 +103,18 @@ Direct Lake transcodes **1 Parquet row group → 1 VertiPaq segment**. Enforce t
 
 ---
 
-## Step 6: Dev / Prod Security Boundary, OIDC CI/CD & Gated Refresh
+## Step 6: Deploy to Fabric (Solo Laptop vs. Team CI/CD) & Gate Refresh
 
-- **Humans only touch DEV:** Develop locally in VS Code on a branch using `az login` against a DEV workspace (masked/sample data if PII) or offline `--target ci`. Never deploy to PROD from a laptop.
-- **100% automated tests and PROD via OIDC:**
-  - PRs run offline ingestion tests, `dbt build --target ci`, and compiler/lint checks.
-  - Deployments run exclusively via GitHub Actions + **OIDC federated credentials** (`azure/login@v2`, zero client secrets) using an Entra Service Principal, with GitHub `dev` and `production` Environments and **Required reviewers** on `production`.
-- **Break-glass recovery:** Never patch PROD manually; recover from bad loads or schema changes via audited `workflow_dispatch` rebuilds (`DROP` + CTAS refill from the immutable raw archive).
-- **Gate Power BI refresh on green tests:** Disable *"Keep your Direct Lake data up to date"* (or use Import) and refresh/reframe the semantic model only after all tables finish building and `dbt test` succeeds.
+Both paths run the exact same `fabric/deploy.py` (`fab deploy --config` + Fabric REST API):
+
+- **Solo developer (local Git only — no GitHub required):**
+  - Keep everything versioned in local Git, develop and test locally in VS Code, then authenticate with `az login` and publish directly from your laptop (`WS_ID=<ws-guid> python fabric/deploy.py data model schedule`).
+- **Team / Production (PR gates + OIDC CI/CD):**
+  - Humans only touch DEV locally (`az login` against a DEV workspace with masked/sample data if PII, or offline `--target ci`). Never deploy to PROD from a laptop.
+  - PRs run offline ingestion tests, local dbt build/tests, and compiler/lint checks.
+  - Deployments run exclusively via GitHub Actions (or Azure DevOps) + **OIDC federated credentials** (`azure/login@v2`, zero client secrets) using an Entra Service Principal, with `dev` and `production` environments and **Required reviewers** on `production`.
+  - **Break-glass recovery:** Never patch PROD manually; recover from bad loads or schema changes via audited `workflow_dispatch` rebuilds (`DROP` + CTAS refill from the immutable raw archive).
+- **Gate Power BI refresh on green tests (both solo and team):** Disable *"Keep your Direct Lake data up to date"* (or use Import) and refresh/reframe the semantic model only after all tables finish building and `dbt test` succeeds.
 
 ---
 

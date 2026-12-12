@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1620 640" width="1620" height="640" role="img" aria-label="Spec-driven full-stack data engineering workflow: develop locally in VS Code with AI agents and instant local engine (DuckDB, Polars, LakeSail) and dax-sql feedback; gate changes via GitHub Actions PR tests and zero-secret OIDC Service Principal; deploy to Microsoft Fabric strictly as the automated production runtime and serving layer.">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1620 690" width="1620" height="690" role="img" aria-label="Spec-driven full-stack data engineering workflow: develop locally in VS Code with Git, AI agents, and instant local engine (DuckDB, Polars, LakeSail) and dax-sql feedback. Solo developers can deploy directly from their laptop via az login and fab deploy without GitHub; teams route through PR quality gates and zero-secret OIDC Service Principal deployments to Microsoft Fabric.">
   <defs>
     <style>
       text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
@@ -22,25 +22,28 @@
     <marker id="arr-amber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
       <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#ffd43b"/>
     </marker>
+    <marker id="arr-cyan" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#4dabf7"/>
+    </marker>
   </defs>
 
   <!-- Background -->
-  <rect width="1620" height="640" fill="#121212"/>
+  <rect width="1620" height="690" fill="#121212"/>
 
   <!-- Top Zone Headers with Icons -->
   <!-- 1. Local Laptop Icon + Header -->
-  <g transform="translate(88, 22)">
+  <g transform="translate(80, 22)">
     <rect x="3" y="3" width="20" height="13" rx="2" fill="none" stroke="#4dabf7" stroke-width="2"/>
     <path d="M0 19 L26 19 L24 22 L2 22 Z" fill="#4dabf7"/>
   </g>
-  <text x="285" y="40" class="ch">1. LOCAL LAPTOP · VS CODE (YOU &amp; AI)</text>
+  <text x="285" y="40" class="ch">1. LOCAL LAPTOP · VS CODE + GIT</text>
   <line x1="36" y1="54" x2="504" y2="54" stroke="#363636" stroke-width="1.5" stroke-dasharray="5,5"/>
 
   <!-- 2. GitHub Icon + Header -->
-  <g transform="translate(612, 21)">
+  <g transform="translate(604, 21)">
     <path d="M12 1.5C6.2 1.5 1.5 6.2 1.5 12c0 4.65 3.01 8.59 7.19 9.98.52.1.72-.23.72-.5 0-.25-.01-1.08-.01-1.95-2.92.63-3.54-1.24-3.54-1.24-.48-1.22-1.17-1.54-1.17-1.54-.95-.65.07-.64.07-.64 1.06.07 1.61 1.08 1.61 1.08.94 1.61 2.46 1.14 3.06.87.09-.68.37-1.14.67-1.4-2.33-.26-4.78-1.17-4.78-5.19 0-1.15.41-2.08 1.08-2.82-.11-.26-.47-1.33.1-2.78 0 0 .88-.28 2.89 1.08a10.03 10.03 0 0 1 5.26 0c2-1.36 2.88-1.08 2.88-1.08.57 1.45.21 2.52.1 2.78.67.74 1.08 1.67 1.08 2.82 0 4.03-2.46 4.92-4.8 5.18.38.33.71.97.71 1.96 0 1.41-.01 2.55-.01 2.9 0 .28.19.61.73.5A10.51 10.51 0 0 0 22.5 12C22.5 6.2 17.8 1.5 12 1.5Z" fill="#ffd43b"/>
   </g>
-  <text x="774" y="40" class="ch">2. GITHUB · ZERO-SECRET GATE</text>
+  <text x="774" y="40" class="ch">2. TEAM / PROD · CI/CD GATE</text>
   <line x1="596" y1="54" x2="924" y2="54" stroke="#363636" stroke-width="1.5" stroke-dasharray="5,5"/>
 
   <!-- 3. Microsoft Fabric Workspace Icon + Header -->
@@ -48,13 +51,13 @@
     <path d="M4 17.5 C4 14.5 6 12.8 9.2 12.2 L19.8 10.2 C21.2 9.9 22 8.9 22 7.5 C22 5.7 20.6 4.5 18.5 4.5 L9.2 4.5 C5.8 4.5 4 6.5 4 9.5 Z" fill="#3bc9db"/>
     <path d="M4 17.5 C4 19.8 5.6 21.5 8 21.5 C9.9 21.5 11.4 20.3 12 18.5 L13.4 14.5 L7.2 15.6 C5.3 16 4 16.7 4 17.5 Z" fill="#69db7c"/>
   </g>
-  <text x="1315" y="40" class="ch">3. MICROSOFT FABRIC · DEV WORKSPACE</text>
+  <text x="1315" y="40" class="ch">3. MICROSOFT FABRIC WORKSPACE</text>
   <line x1="1016" y1="54" x2="1584" y2="54" stroke="#363636" stroke-width="1.5" stroke-dasharray="5,5"/>
 
   <!-- Zone Containers -->
-  <rect x="36" y="72" width="468" height="498" rx="14" fill="#181b20" stroke="#2c3340" stroke-width="1.6"/>
-  <rect x="596" y="72" width="328" height="498" rx="14" fill="#181b20" stroke="#3a3322" stroke-width="1.6"/>
-  <rect x="1016" y="72" width="568" height="498" rx="14" fill="#181b20" stroke="#233834" stroke-width="1.6"/>
+  <rect x="36" y="72" width="468" height="486" rx="14" fill="#181b20" stroke="#2c3340" stroke-width="1.6"/>
+  <rect x="596" y="72" width="328" height="486" rx="14" fill="#181b20" stroke="#3a3322" stroke-width="1.6"/>
+  <rect x="1016" y="72" width="568" height="486" rx="14" fill="#181b20" stroke="#233834" stroke-width="1.6"/>
 
   <!-- ==================== ZONE 1: VS CODE LOCAL DEV ==================== -->
   <!-- spec.md -->
@@ -85,20 +88,20 @@
   <text x="84" y="520" class="sl" style="fill:#8ce99a;font-weight:600">↻ Iterate until all 3 test layers pass</text>
 
   <!-- Zone 1 Footer -->
-  <text x="270" y="602" class="foot">Agents work 10× better with instant local feedback.</text>
+  <text x="270" y="666" class="foot">Local Git + instant feedback works for solo &amp; teams.</text>
 
-  <!-- ==================== ARROW 1 -> 2 ==================== -->
+  <!-- ==================== ARROW 1 -> 2 (TEAM PATH) ==================== -->
   <line x1="504" y1="320" x2="590" y2="320" stroke="#ffd43b" stroke-width="2.4" marker-end="url(#arr-amber)"/>
-  <text x="550" y="302" class="arrow-lbl" style="fill:#ffd43b">git push</text>
-  <text x="550" y="344" class="arrow-sub">Pull Request</text>
+  <text x="550" y="298" class="arrow-lbl" style="fill:#ffd43b">Team: PR</text>
+  <text x="550" y="344" class="arrow-sub">GitHub / AzDO</text>
 
-  <!-- ==================== ZONE 2: GITHUB ACTIONS ==================== -->
+  <!-- ==================== ZONE 2: TEAM CI/CD ==================== -->
   <!-- PR Gate -->
   <rect x="622" y="128" width="276" height="128" rx="10" fill="#24221a" stroke="#ffd43b" stroke-width="2"/>
   <text x="760" y="164" class="t">PR Quality Gate</text>
   <text x="760" y="192" class="s">3-layer offline tests</text>
   <text x="760" y="215" class="s">UI no-arithmetic lint</text>
-  <text x="760" y="238" class="s">Human review</text>
+  <text x="760" y="238" class="s">Team code review</text>
 
   <line x1="760" y1="256" x2="760" y2="314" stroke="#ffd43b" stroke-width="2.2" marker-end="url(#arr-amber)"/>
   <text x="760" y="292" class="arrow-sub" style="fill:#ffe066">merge / dispatch</text>
@@ -109,12 +112,12 @@
   <text x="760" y="350" class="badge" fill="#ffc078">ZERO SECRETS</text>
   <text x="760" y="386" class="t">OIDC Deploy</text>
   <text x="760" y="416" class="s">Entra Service Principal</text>
-  <text x="760" y="442" class="s">Deploys to Fabric dev workspace</text>
+  <text x="760" y="442" class="s">Deploys to dev → prod</text>
   <text x="760" y="468" class="s">Lakehouse · Notebook · Pipeline</text>
   <text x="760" y="492" class="dim">Audited rebuilds via dispatch</text>
 
   <!-- Zone 2 Footer -->
-  <text x="760" y="602" class="foot">Automated deploy via Service Principal — zero secrets.</text>
+  <text x="760" y="666" class="foot">Teams add PR gates &amp; OIDC — zero stored secrets.</text>
 
   <!-- ==================== ARROW 2 -> 3 ==================== -->
   <line x1="924" y1="320" x2="1010" y2="320" stroke="#3bc9db" stroke-width="2.4" marker-end="url(#arr)"/>
@@ -182,6 +185,11 @@
   <text x="1477" y="512" class="s" style="fill:#f1f3f5;font-weight:700">Data Agents</text>
   <text x="1477" y="532" class="dim">Governed metrics</text>
 
+  <!-- ==================== SOLO DEV DIRECT BYPASS (1 -> 3) ==================== -->
+  <path d="M270 558 L270 604 Q270 618 284 618 L1286 618 Q1300 618 1300 604 L1300 564" fill="none" stroke="#4dabf7" stroke-width="2.2" stroke-dasharray="8,5" marker-end="url(#arr-cyan)"/>
+  <rect x="400" y="599" width="740" height="36" rx="18" fill="#172436" stroke="#4dabf7" stroke-width="1.4"/>
+  <text x="770" y="622" class="arrow-lbl" style="fill:#74c0fc">Solo dev: local Git only — az login + fab deploy straight from laptop (no GitHub needed)</text>
+
   <!-- Zone 3 Footer -->
-  <text x="1300" y="602" class="foot">Fabric runs the schedule &amp; refreshes BI only when tests pass.</text>
+  <text x="1300" y="666" class="foot">Fabric runs the schedule &amp; refreshes BI only when tests pass.</text>
 </svg>

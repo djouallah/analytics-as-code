@@ -37,8 +37,8 @@
     </section>
 
     <figure class="diagram">
-      <img src="workflow.svg" alt="Workflow: Local laptop VS Code dev with AI agent and instant local engine (DuckDB, Polars, LakeSail) and dax-sql feedback -> GitHub zero-secret OIDC gate -> Microsoft Fabric dev workspace">
-      <figcaption>Develop locally in VS Code (seconds, $0 CU) — deploy to Microsoft Fabric via GitHub Actions OIDC.</figcaption>
+      <img src="workflow.svg" alt="Workflow: Local laptop VS Code dev with Git, AI agent, and local engine (DuckDB, Polars, LakeSail) -> Solo dev deploys directly from laptop via az login + fab deploy, or teams route through PR gates and OIDC to Microsoft Fabric">
+      <figcaption>Develop locally in VS Code with Git (seconds, $0 CU) — solo developers can publish straight from a laptop without GitHub; teams add PR gates and zero-secret OIDC.</figcaption>
     </figure>
 
     <h2 class="no-rule">Core Principles</h2>

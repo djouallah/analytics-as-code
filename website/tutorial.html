@@ -125,16 +125,24 @@ node semantic_model/scripts/test_ossie_measures.mjs --db ci.duckdb --measure "Ge
       <code>--mode semantic-view</code> for Fabric's native Semantic Views REST API (note the current SP licensing preview bug in <a href="bugs.html">Platform Gaps</a>).
     </p>
 
-    <h2><span class="step-badge">Step 7</span><br>Deploy via GitHub Actions + OIDC &amp; Gate Power BI Refresh</h2>
+    <h2><span class="step-badge">Step 7</span><br>Deploy to Fabric (Solo Laptop or Team CI/CD) &amp; Gate Refresh</h2>
     <p>
-      Every Push / PR runs all 3 test layers in
-      <a href="https://github.com/djouallah/analytics-as-code/blob/main/.github/workflows/build.yml"><code>build.yml</code></a>.
-      Deployments to your Fabric workspace run via GitHub Actions OIDC (<strong>zero stored secrets</strong>) using
-      <code>ms-fabric-cli</code> (<code>fab deploy --config</code>) in
-      <a href="https://github.com/djouallah/analytics-as-code/blob/main/fabric/deploy.py"><code>fabric/deploy.py</code></a>.
+      Pick the deployment path that matches your team size — both use the exact same
+      <a href="https://github.com/djouallah/analytics-as-code/blob/main/fabric/deploy.py"><code>fabric/deploy.py</code></a>
+      (<code>ms-fabric-cli</code> <code>fab deploy --config</code> + Fabric REST API):
     </p>
+    <ul>
+      <li><strong>Solo developer (Git only — no GitHub required):</strong> version everything in local Git, run <code>az login</code>, and publish straight from your laptop into your Fabric workspace:
+        <pre><code>az login
+WS_ID=&lt;workspace-guid&gt; python fabric/deploy.py data model schedule</code></pre>
+      </li>
+      <li><strong>Team / production (GitHub Actions or Azure DevOps + OIDC):</strong> every PR runs all 3 test layers in
+        <a href="https://github.com/djouallah/analytics-as-code/blob/main/.github/workflows/build.yml"><code>build.yml</code></a>,
+        and merges/dispatches deploy via zero-secret OIDC Service Principal (<a href="https://github.com/djouallah/analytics-as-code/blob/main/.github/workflows/deploy_fabric.yml"><code>deploy_fabric.yml</code></a>) with required reviewers on <code>production</code>.
+      </li>
+    </ul>
     <p>
-      Finally, turn <strong>off</strong> <em>"Keep your Direct Lake data up to date"</em> and let
+      In both cases, turn <strong>off</strong> <em>"Keep your Direct Lake data up to date"</em> and let
       <a href="https://github.com/djouallah/analytics-as-code/blob/main/fabric/items/test_pipeline.DataPipeline/pipeline-content.json"><code>test_pipeline</code></a>
       run <code>command="refresh"</code> <strong>only when <code>dbt test</code> succeeds</strong> — so wrong numbers never reach business users.
     </p>
