@@ -1,0 +1,160 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1320 650" width="1320" height="650" role="img" aria-label="Hand-drawn diagram comparing Ingestion as an open, hard, irreversible problem space (on-prem firewalls, AWS network shenanigans, flaky APIs, access politics) against Transformation as a closed, reproducible, replayable function (files in, tables out) after raw files land safely in OneLake.">
+  <defs>
+    <style>
+      .hand { font-family: "Virgil", "Segoe Print", "Bradley Hand", "Chalkboard SE", "Comic Sans MS", cursive; }
+      .body { font-family: "Segoe UI", -apple-system, BlinkMacSystemFont, Roboto, Helvetica, Arial, sans-serif; }
+      .title { font-size: 26px; font-weight: 700; fill: #1e1e1e; text-anchor: middle; }
+      .subtitle { font-size: 14.5px; fill: #555961; text-anchor: middle; }
+      .zone-title { font-size: 20px; font-weight: 700; text-anchor: middle; }
+      .zone-sub { font-size: 13.5px; font-weight: 600; text-anchor: middle; }
+      .card-title { font-size: 15.5px; font-weight: 700; fill: #1f2328; text-anchor: start; }
+      .card-sub { font-size: 13px; fill: #4a5058; text-anchor: start; }
+      .center-title { font-size: 19px; font-weight: 700; fill: #7c4a03; text-anchor: middle; }
+      .center-item { font-size: 13.5px; fill: #5c3d08; text-anchor: start; }
+      .formula { font-size: 18px; font-weight: 700; fill: #0b5d46; text-anchor: middle; }
+      .pill-text { font-size: 13px; font-weight: 600; fill: #1b3a30; text-anchor: middle; }
+      .note-red { font-size: 13.5px; font-weight: 600; fill: #b02525; text-anchor: middle; }
+      .note-green { font-size: 13.5px; font-weight: 600; fill: #0b6b4f; text-anchor: middle; }
+      .arrow-lbl { font-size: 13px; font-weight: 700; fill: #333; text-anchor: middle; }
+      .takeaway { font-size: 15px; font-weight: 700; fill: #2c313a; text-anchor: middle; }
+    </style>
+    <!-- Subtle dot grid like an Excalidraw whiteboard -->
+    <pattern id="dots" width="22" height="22" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r="1" fill="#e5e0d5"/>
+    </pattern>
+  </defs>
+
+  <!-- Warm Whiteboard Background -->
+  <rect width="1320" height="650" rx="16" fill="#fcfaf5"/>
+  <rect width="1320" height="650" rx="16" fill="url(#dots)"/>
+  <path d="M 16 4 Q 660 1 1304 5 Q 1317 6 1316 18 Q 1318 325 1315 632 Q 1315 645 1302 645 Q 660 648 18 644 Q 5 644 5 632 Q 3 325 6 18 Q 6 5 16 4 Z" fill="none" stroke="#d8d2c5" stroke-width="1.6"/>
+
+  <!-- Header -->
+  <text x="660" y="42" class="hand title">Ingestion vs. Transformation: Open Nightmare vs. Closed Function</text>
+  <path d="M 305 50 Q 660 46 1015 51" fill="none" stroke="#f59f00" stroke-width="3" stroke-linecap="round" opacity="0.65"/>
+  <text x="660" y="72" class="body subtitle">Why the hardest work ends the moment raw files land safely inside OneLake</text>
+
+  <!-- ================================================================== -->
+  <!-- LEFT ZONE: 1. INGESTION (OPEN PROBLEM SPACE)                       -->
+  <!-- ================================================================== -->
+  <!-- Soft highlighter fill -->
+  <path d="M 38 96 Q 268 92 496 97 Q 509 98 508 112 Q 511 340 507 574 Q 506 588 492 588 Q 268 591 40 587 Q 26 586 27 572 Q 24 340 28 110 Q 28 97 38 96 Z" fill="#fff5f5" stroke="#d94848" stroke-width="2.4" stroke-dasharray="10,6" stroke-linecap="round"/>
+  <!-- Second subtle sketch pass -->
+  <path d="M 41 99 Q 268 96 494 99 Q 505 100 505 114 Q 507 340 504 572 Q 503 585 490 585 Q 268 588 42 584 Q 30 583 30 570 Q 28 340 31 112 Q 31 100 41 99 Z" fill="none" stroke="#d94848" stroke-width="0.9" opacity="0.35"/>
+
+  <text x="268" y="128" class="hand zone-title" fill="#c92a2a">1. INGESTION (OPEN WORLD)</text>
+  <text x="268" y="150" class="body zone-sub" fill="#a61e4d">Hard · External · Irreversible</text>
+
+  <!-- Card 1: On-Prem -->
+  <path d="M 56 170 Q 268 167 480 171 Q 486 172 486 179 Q 487 205 485 234 Q 485 241 478 241 Q 268 243 57 240 Q 50 240 51 233 Q 50 205 51 178 Q 51 171 56 170 Z" fill="#ffffff" stroke="#e06666" stroke-width="1.8"/>
+  <text x="68" y="196" class="hand card-title">On-Prem Databases &amp; ERPs</text>
+  <text x="68" y="220" class="body card-sub">Firewalls, on-prem data gateways, VPNs, flaky windows</text>
+
+  <!-- Card 2: AWS / Multi-cloud -->
+  <path d="M 56 254 Q 268 252 480 255 Q 486 256 486 263 Q 488 289 485 318 Q 485 325 478 325 Q 268 327 57 324 Q 50 324 51 317 Q 49 289 51 262 Q 51 255 56 254 Z" fill="#ffffff" stroke="#e06666" stroke-width="1.8"/>
+  <text x="68" y="280" class="hand card-title">AWS / Other Clouds (S3, etc.)</text>
+  <text x="68" y="304" class="body card-sub">VPC peering, private links, IAM quirks, network shenanigans</text>
+
+  <!-- Card 3: APIs & Public Feeds -->
+  <path d="M 56 338 Q 268 336 480 339 Q 486 340 486 347 Q 487 373 485 402 Q 485 409 478 409 Q 268 411 57 408 Q 50 408 51 401 Q 50 373 51 346 Q 51 339 56 338 Z" fill="#ffffff" stroke="#e06666" stroke-width="1.8"/>
+  <text x="68" y="364" class="hand card-title">External APIs &amp; Rotating Feeds</text>
+  <text x="68" y="388" class="body card-sub">Rate limits, timeouts, schemas shifting, files disappearing</text>
+
+  <!-- Card 4: Access & Politics -->
+  <path d="M 56 422 Q 268 420 480 423 Q 486 424 486 431 Q 488 457 485 486 Q 485 493 478 493 Q 268 495 57 492 Q 50 492 51 485 Q 49 457 51 430 Q 51 423 56 422 Z" fill="#ffffff" stroke="#e06666" stroke-width="1.8"/>
+  <text x="68" y="448" class="hand card-title">Access Controls &amp; Politics</text>
+  <text x="68" y="472" class="body card-sub">IT tickets, secret rotation, owners who take weeks to reply</text>
+
+  <!-- Left Footer -->
+  <text x="268" y="532" class="hand note-red">Miss a rotating file once and it is gone forever.</text>
+  <text x="268" y="558" class="body" style="font-size:13px;fill:#7a2e2e;text-anchor:middle;">Isolate ingestion and land files untouched before anything else.</text>
+
+  <!-- ================================================================== -->
+  <!-- ARROW: LEFT -> CENTER                                              -->
+  <!-- ================================================================== -->
+  <path d="M 509 336 Q 530 331 550 336" fill="none" stroke="#343a40" stroke-width="2.6" stroke-linecap="round"/>
+  <path d="M 541 329 L 552 336 L 541 343" fill="none" stroke="#343a40" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="531" y="320" class="hand arrow-lbl">raw</text>
+  <text x="531" y="360" class="hand arrow-lbl">copy</text>
+
+  <!-- ================================================================== -->
+  <!-- CENTER ZONE: ONELAKE FILES BOUNDARY                                -->
+  <!-- ================================================================== -->
+  <path d="M 566 132 Q 652 128 738 133 Q 748 134 748 145 Q 750 340 747 536 Q 747 547 736 547 Q 652 550 568 546 Q 557 545 557 535 Q 555 340 558 144 Q 558 133 566 132 Z" fill="#fff9db" stroke="#e67700" stroke-width="2.8" stroke-linecap="round"/>
+  <path d="M 569 136 Q 652 133 735 137 Q 744 138 744 148 Q 746 340 743 533 Q 743 543 733 543 Q 652 546 571 542 Q 561 541 561 532 Q 559 340 562 147 Q 562 137 569 136 Z" fill="none" stroke="#e67700" stroke-width="1" opacity="0.35"/>
+
+  <!-- Hand-drawn Folder / Archive Icon -->
+  <g transform="translate(622, 155)">
+    <path d="M 4 14 Q 6 6 14 6 L 26 6 Q 30 6 33 12 L 54 12 Q 60 12 60 18 L 59 42 Q 59 47 53 47 L 9 47 Q 3 47 3 41 Z" fill="#ffe066" stroke="#b35c00" stroke-width="2.2" stroke-linejoin="round"/>
+    <path d="M 6 20 Q 32 18 58 20" fill="none" stroke="#b35c00" stroke-width="1.6"/>
+  </g>
+
+  <text x="652" y="232" class="hand center-title">OneLake</text>
+  <text x="652" y="258" class="hand center-title">Files</text>
+  <path d="M 588 270 Q 652 268 716 271" fill="none" stroke="#e67700" stroke-width="1.6" stroke-dasharray="4,4"/>
+
+  <text x="576" y="304" class="body center-item">• Untouched raw files</text>
+  <text x="576" y="332" class="body center-item">• Parquet ingest log</text>
+  <text x="576" y="360" class="body center-item">• Append-only archive</text>
+  <text x="576" y="388" class="body center-item">• Own Lakehouse</text>
+
+  <!-- Stamp: Chaos Stops Here -->
+  <g transform="rotate(-3, 652, 460)">
+    <path d="M 578 432 Q 652 429 726 433 Q 730 458 725 486 Q 652 489 579 485 Q 575 458 578 432 Z" fill="#ffe8cc" stroke="#d9480f" stroke-width="2"/>
+    <text x="652" y="456" class="hand" style="font-size:14.5px;font-weight:700;fill:#b03a0c;text-anchor:middle;">CHAOS STOPS</text>
+    <text x="652" y="476" class="hand" style="font-size:14.5px;font-weight:700;fill:#b03a0c;text-anchor:middle;">HERE</text>
+  </g>
+
+  <text x="652" y="526" class="body" style="font-size:12.5px;font-style:italic;fill:#7c5812;text-anchor:middle;">The clean boundary</text>
+
+  <!-- ================================================================== -->
+  <!-- ARROW: CENTER -> RIGHT                                             -->
+  <!-- ================================================================== -->
+  <path d="M 749 336 Q 770 331 790 336" fill="none" stroke="#343a40" stroke-width="2.6" stroke-linecap="round"/>
+  <path d="M 781 329 L 792 336 L 781 343" fill="none" stroke="#343a40" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="771" y="320" class="hand arrow-lbl">files</text>
+  <text x="771" y="360" class="hand arrow-lbl">in</text>
+
+  <!-- ================================================================== -->
+  <!-- RIGHT ZONE: 2. TRANSFORMATION (CLOSED PROBLEM SPACE)               -->
+  <!-- ================================================================== -->
+  <path d="M 806 96 Q 1044 92 1280 97 Q 1293 98 1292 112 Q 1295 340 1291 574 Q 1290 588 1276 588 Q 1044 591 808 587 Q 794 586 795 572 Q 792 340 796 110 Q 796 97 806 96 Z" fill="#ebfbee" stroke="#099268" stroke-width="2.4" stroke-linecap="round"/>
+  <path d="M 809 99 Q 1044 96 1278 99 Q 1289 100 1289 114 Q 1291 340 1288 572 Q 1287 585 1274 585 Q 1044 588 810 584 Q 798 583 798 570 Q 796 340 799 112 Q 799 100 809 99 Z" fill="none" stroke="#099268" stroke-width="0.9" opacity="0.35"/>
+
+  <text x="1044" y="128" class="hand zone-title" fill="#087f5b">2. TRANSFORMATION (CLOSED WORLD)</text>
+  <text x="1044" y="150" class="body zone-sub" fill="#2b8a3e">Reproducible · Replayable · Swappable</text>
+
+  <!-- Pure Function Banner -->
+  <path d="M 824 170 Q 1044 167 1264 171 Q 1270 172 1270 179 Q 1271 200 1269 224 Q 1269 231 1262 231 Q 1044 233 825 230 Q 818 230 819 223 Q 818 200 819 178 Q 819 171 824 170 Z" fill="#d3f9d8" stroke="#12b886" stroke-width="2"/>
+  <text x="1044" y="207" class="hand formula">f( OneLake Files )  ──▶  Iceberg / Delta tables</text>
+
+  <!-- Swappable Tools Box -->
+  <path d="M 824 250 Q 1044 247 1264 251 Q 1270 252 1270 260 Q 1271 325 1269 390 Q 1269 398 1262 398 Q 1044 400 825 397 Q 818 397 819 389 Q 818 325 819 259 Q 819 251 824 250 Z" fill="#ffffff" stroke="#38d9a9" stroke-width="1.8" stroke-dasharray="7,5"/>
+  <text x="1044" y="275" class="body" style="font-size:13.5px;font-weight:600;fill:#2b594a;text-anchor:middle;">Swap the tool anytime — same files in, same tests out:</text>
+
+  <!-- 4 Engine Pills -->
+  <rect x="834" y="290" width="206" height="40" rx="10" fill="#e6fcf5" stroke="#20c997" stroke-width="1.6"/>
+  <text x="937" y="315" class="body pill-text">Spark Notebooks</text>
+
+  <rect x="1050" y="290" width="208" height="40" rx="10" fill="#e6fcf5" stroke="#20c997" stroke-width="1.6"/>
+  <text x="1154" y="315" class="body pill-text">Data Warehouse</text>
+
+  <rect x="834" y="342" width="206" height="40" rx="10" fill="#e6fcf5" stroke="#20c997" stroke-width="1.6"/>
+  <text x="937" y="367" class="body pill-text">Dataflows / Materialized Views</text>
+
+  <rect x="1050" y="342" width="208" height="40" rx="10" fill="#e6fcf5" stroke="#20c997" stroke-width="1.6"/>
+  <text x="1154" y="367" class="body pill-text" style="font-size:12px;">DuckDB, Polars, or what comes next</text>
+
+  <!-- Replayable Callout Box -->
+  <path d="M 824 416 Q 1044 414 1264 417 Q 1270 418 1270 426 Q 1271 458 1269 494 Q 1269 502 1262 502 Q 1044 504 825 501 Q 818 501 819 493 Q 818 458 819 425 Q 819 417 824 416 Z" fill="#ffffff" stroke="#099268" stroke-width="2"/>
+  <text x="1044" y="444" class="hand" style="font-size:16.5px;font-weight:700;fill:#087f5b;text-anchor:middle;">↻ Reproducible &amp; Replayable Anytime</text>
+  <text x="1044" y="468" class="body" style="font-size:13px;fill:#2f4f44;text-anchor:middle;">Bug in a model? Fix the logic and replay from OneLake Files.</text>
+  <text x="1044" y="489" class="body" style="font-size:13px;fill:#2f4f44;text-anchor:middle;">Better tool arrives? Re-run the exact same files &amp; tests.</text>
+
+  <!-- Right Footer -->
+  <text x="1044" y="534" class="hand note-green">No firewalls, no politics, no disappearing sources.</text>
+  <text x="1044" y="558" class="body" style="font-size:13px;fill:#1f5c48;text-anchor:middle;">Optimize purely for performance, efficiency, and simplicity.</text>
+
+  <!-- Bottom Margin Takeaway -->
+  <text x="660" y="624" class="hand takeaway">Protect raw ingestion like gold; treat transformations as disposable, repeatable code.</text>
+</svg>

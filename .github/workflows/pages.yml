@@ -1,8 +1,8 @@
 name: Publish Tutorial Site
 
-# Publishes website/ + doc/{workflow,architecture}.svg directly to GitHub Pages for THIS repo
-# (https://djouallah.github.io/analytics-as-code/), completely separate from the public NEM
-# dashboard deployed to NemTracker/nemtracker.github.io by build.yml.
+# Publishes website/ + doc/{workflow,architecture,ingestion-vs-transformation}.svg + doc/cost.png
+# directly to GitHub Pages for THIS repo (https://djouallah.github.io/analytics-as-code/),
+# completely separate from the public NEM dashboard deployed to NemTracker/nemtracker.github.io by build.yml.
 on:
   push:
     branches: [main]
@@ -10,6 +10,8 @@ on:
       - 'website/**'
       - 'doc/workflow.svg'
       - 'doc/architecture.svg'
+      - 'doc/ingestion-vs-transformation.svg'
+      - 'doc/cost.png'
       - '.github/workflows/pages.yml'
   workflow_dispatch:
 
@@ -34,7 +36,7 @@ jobs:
         run: |
           mkdir -p _site
           cp -r website/. _site/
-          cp doc/workflow.svg doc/architecture.svg _site/
+          cp doc/workflow.svg doc/architecture.svg doc/ingestion-vs-transformation.svg doc/cost.png _site/
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

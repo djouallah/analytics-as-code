@@ -34,6 +34,10 @@
     </figure>
 
     <h2>Open Boundaries</h2>
+    <figure class="diagram light">
+      <img src="ingestion-vs-transformation.svg" alt="Ingestion vs. Transformation: Open Nightmare vs. Closed Function separated by OneLake Files">
+      <figcaption>Ingestion is an open, irreversible problem space; once raw files land in OneLake Files, transformation becomes a closed, reproducible function you can replay or swap anytime.</figcaption>
+    </figure>
     <table>
       <thead>
         <tr><th>Stage</th><th>Handoff</th><th>Swappable</th><th>Fixed Contract</th></tr>
@@ -104,6 +108,15 @@
         </tr>
       </tbody>
     </table>
+
+    <h2>Real-World Cost (Fabric F0 Serverless)</h2>
+    <p>
+      The workflow is platform-independent by design; this implementation deploys to Microsoft Fabric using F0 on-demand serverless billing, turning abstract Capacity Units into visible daily dollars.
+    </p>
+    <figure class="diagram light">
+      <img src="cost.png" alt="Daily Microsoft Fabric cost on F0 serverless billing: AU$29.19 over 30 days (Nov 14 to Dec 13)">
+      <figcaption>Actual monthly Microsoft Fabric cost on F0 serverless billing: AU$29.19 for 30 days (~AU$1/day) running the hourly AEMO pipeline.</figcaption>
+    </figure>
 
     <h2>Repository Layout</h2>
     <pre><code>analytics-as-code/

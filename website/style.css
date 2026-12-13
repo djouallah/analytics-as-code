@@ -118,6 +118,12 @@ li { margin-bottom: 6px; }
   text-align: center;
   margin-top: 8px;
 }
+.diagram.light {
+  background: var(--surface);
+}
+.diagram.light figcaption {
+  color: var(--muted);
+}
 
 .grid {
   display: grid;
