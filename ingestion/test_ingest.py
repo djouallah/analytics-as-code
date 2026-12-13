@@ -216,7 +216,7 @@ class IngestTests(unittest.TestCase):
     def test_extract_mmsdm_csv(self) -> None:
         csv_body = (
             "C,NEMP.WORLD,GENUNITS,2026/11/01\n"
-            "I,PARTICIPANT_REGISTRATION,GENUNITS,2,GENSETID,CO2E_EMISSIONS_FACTOR\n"
+            "I,PARTICIPANT_REGISTRATION,GENUNITS,2,GENSETID , CO2E_EMISSIONS_FACTOR \n"
             "D,PARTICIPANT_REGISTRATION,GENUNITS,2,G1,0.5\n"
             "D,PARTICIPANT_REGISTRATION,GENUNITS,2,G2,\n"
             "C,END OF REPORT,5\n"
@@ -228,7 +228,7 @@ class IngestTests(unittest.TestCase):
         )
 
     def test_normalize_csv_pads_ragged_rows(self) -> None:
-        raw = b"\xef\xbb\xbfDUID,Region,Cap\nA1,NSW1\n\nB1,QLD1,100,extra\n"
+        raw = b"\xef\xbb\xbfDUID , Region ,Cap \nA1,NSW1\n\nB1,QLD1,100,extra\n"
         self.assertEqual(
             ingest.normalize_csv_bytes(raw).decode(),
             "DUID,Region,Cap\nA1,NSW1,\nB1,QLD1,100\n",
@@ -238,17 +238,37 @@ class IngestTests(unittest.TestCase):
         xlsx = _make_minimal_xlsx(
             "PU and Scheduled Loads",
             [
-                ["Participant", "Region", "DUID", "Reg Cap generation (MW)"],
-                ["Origin", "NSW1", "ER01", 720.0],
-                ["SkipMe", "NSW1", None, 10.0],
-                ["SkipBlank", "NSW1", "  ", 10.0],
+                ["Participant", "Region", "DUID", "Reg Cap generation (MW)", "Maximum storage capacity "],
+                ["Origin", "NSW1", "ER01", 720.0, 6.0],
+                ["SkipMe", "NSW1", None, 10.0, None],
+                ["SkipBlank", "NSW1", "  ", 10.0, None],
             ],
         )
         out = ingest.extract_registration_csv_bytes(xlsx).decode()
         self.assertEqual(
             out,
-            "Participant,Region,DUID,Reg Cap generation (MW)\nOrigin,NSW1,ER01,720\n",
+            "Participant,Region,DUID,Reg Cap generation (MW),Maximum storage capacity\n"
+            "Origin,NSW1,ER01,720,6\n",
         )
+
+    def test_has_dirty_csv_header(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            store = ingest.open_store(tmp)
+            self.assertTrue(ingest._has_dirty_csv_header(store, "csv/duid/registration.csv"))
+
+            obstore.put(
+                store,
+                "csv/duid/registration.csv",
+                b"DUID,Maximum storage capacity \nADPBA1,6\n",
+            )
+            self.assertTrue(ingest._has_dirty_csv_header(store, "csv/duid/registration.csv"))
+
+            obstore.put(
+                store,
+                "csv/duid/registration.csv",
+                b"DUID,Maximum storage capacity\nADPBA1,6\n",
+            )
+            self.assertFalse(ingest._has_dirty_csv_header(store, "csv/duid/registration.csv"))
 
 
 if __name__ == "__main__":

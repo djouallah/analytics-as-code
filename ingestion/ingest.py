@@ -456,7 +456,7 @@ def normalize_csv_bytes(raw_bytes: bytes) -> bytes:
         if not row or all(cell == "" for cell in row):
             continue
         if header is None:
-            header = row
+            header = [c.strip() for c in row]
             writer.writerow(header)
             continue
         width = len(header)
@@ -481,7 +481,7 @@ def extract_mmsdm_csv_bytes(zip_bytes: bytes) -> bytes:
     header_row = next(reader, None)
     if not header_row or len(header_row) <= 4:
         raise RuntimeError("MMSDM CSV missing I header row")
-    header = header_row[4:]
+    header = [c.strip() for c in header_row[4:]]
     width = len(header)
 
     out = io.StringIO(newline="")
@@ -521,7 +521,7 @@ def extract_registration_csv_bytes(xlsx_bytes: bytes) -> bytes:
         if any(str(c).strip() == "DUID" for c in row if c is not None):
             header_idx = idx
             break
-    header = [_cell_to_str(c) for c in rows[header_idx]]
+    header = [_cell_to_str(c).strip() for c in rows[header_idx]]
     if "DUID" not in header:
         raise RuntimeError(f"Registration sheet has no DUID column: {header}")
     duid_col = header.index("DUID")
@@ -538,6 +538,19 @@ def extract_registration_csv_bytes(xlsx_bytes: bytes) -> bytes:
             continue
         writer.writerow(vals)
     return out.getvalue().encode("utf-8")
+
+
+def _has_dirty_csv_header(store, path: str) -> bool:
+    """Return True if the stored CSV is missing, empty, or has untrimmed header names."""
+    try:
+        head = bytes(obstore.get_range(store, path, start=0, end=2048)).decode(
+            "utf-8-sig", errors="replace"
+        )
+    except FileNotFoundError:
+        return True
+    first_line = head.splitlines()[0] if head else ""
+    header = next(csv.reader(io.StringIO(first_line)), [])
+    return not header or any(col != col.strip() for col in header)
 
 
 def run_ingestion(
@@ -740,7 +753,9 @@ def run_ingestion(
         record_duid(source_type, f"{table}_{year}{month:02d}", picked_url, csv_filename)
         print(f"  MMSDM {table}: {year}-{month:02d}", flush=True)
 
-    if not log.is_fresh("duid_registration"):
+    if not log.is_fresh("duid_registration") or _has_dirty_csv_header(
+        store, "csv/duid/registration.csv"
+    ):
         try:
             api = "https://api.github.com/repos/djouallah/aemo_data/contents/data/duid/registration"
             listing = json.loads(fetch_bytes(api, headers=gh_headers, timeout=60))
