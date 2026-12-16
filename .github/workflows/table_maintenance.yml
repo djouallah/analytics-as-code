@@ -56,6 +56,12 @@ permissions:
   contents: read
   id-token: write   # OIDC federated login to Azure (OneLake tokens are minted per run)
 
+# Shared with process_data.yml: compaction committing while a load runs fails the load's commit
+# with 409 (seen 2026-12-16 on mart.fct_rooftop). Waiting for each other costs a few minutes.
+concurrency:
+  group: process-data
+  cancel-in-progress: false
+
 jobs:
   dbt_test:
     runs-on: ubuntu-latest
