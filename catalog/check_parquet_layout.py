@@ -16,6 +16,7 @@ so footers are read once. Writes Markdown to stdout (and `$GITHUB_STEP_SUMMARY` 
 
 Env contract (same as dbt/profiles.yml):
     ONELAKE_ENDPOINT, WAREHOUSE_PATH, ONELAKE_TOKEN, AZURE_TRANSPORT_OPTION_TYPE (optional)
+    ICEBERG_EXTENSION_REPOSITORY (optional, core_nightly in Table Maintenance)
 """
 
 from __future__ import annotations
@@ -53,7 +54,7 @@ MIN_HUGE_TABLE_RGS = 8              # avoid starving warm multi-threaded Direct 
 
 def connect_iceberg() -> duckdb.DuckDBPyConnection:
     con = duckdb.connect(":memory:")
-    con.install_extension("iceberg")
+    con.install_extension("iceberg", repository=os.environ.get("ICEBERG_EXTENSION_REPOSITORY"))
     con.load_extension("iceberg")
     transport = os.environ.get("AZURE_TRANSPORT_OPTION_TYPE", "default")
     con.execute(f"SET GLOBAL azure_transport_option_type = '{transport}'")

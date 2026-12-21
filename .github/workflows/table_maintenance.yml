@@ -89,13 +89,6 @@ jobs:
           curl -fsSL https://public.cdn.getdbt.com/fs/install/install.sh | sh -s -- --version 2.0.20
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
           "$HOME/.local/bin/dbt" --version
-      - name: Cache DuckDB extensions
-        if: (env.DBT_VERSION == 'v1' && env.RUN_MAINTAIN != 'true') || inputs.run_layout == true
-        # Extension binaries sit in a folder per duckdb version: a newer duckdb installs its own.
-        uses: actions/cache@v4
-        with:
-          path: ~/.duckdb/extensions
-          key: duckdb-ext-${{ runner.os }}-${{ hashFiles('dbt/requirements/duckdb.txt') }}
       - name: Azure federated login
         uses: azure/login@v2
         with:
@@ -134,14 +127,16 @@ jobs:
           TOKEN=$(az account get-access-token --resource https://storage.azure.com/ --query accessToken -o tsv)
           echo "::add-mask::$TOKEN"
           echo "ONELAKE_TOKEN=$TOKEN" >> "$GITHUB_ENV"
+      # Reuse maintenance's nightly Iceberg build. DuckDB rejects a switch to prod's release origin.
       - name: dbt test (v1)
         if: ${{ !cancelled() && env.DBT_VERSION == 'v1' && env.RUN_TESTS == 'true' }}
-        run: dbt test --target prod --project-dir dbt --profiles-dir dbt
+        run: dbt test --target maintain --project-dir dbt --profiles-dir dbt
       - name: dbt test (v2)
         if: ${{ !cancelled() && env.DBT_VERSION == 'v2' && env.RUN_TESTS == 'true' }}
         run: dbt test --target v2 --project-dir dbt --profiles-dir dbt --static-analysis off
       - name: Direct Lake Parquet layout check
         if: inputs.run_layout == true
         env:
+          ICEBERG_EXTENSION_REPOSITORY: core_nightly
           LAYOUT_TABLES: ${{ inputs.layout_tables }}
         run: python catalog/check_parquet_layout.py
