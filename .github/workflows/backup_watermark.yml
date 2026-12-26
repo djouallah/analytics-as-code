@@ -1,0 +1,34 @@
+name: Back up ingestion watermark
+
+on: workflow_dispatch
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: process-data
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install 'obstore>=0.8.0' fastavro
+      - uses: azure/login@v2
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          allow-no-subscriptions: true
+      - name: Preserve and verify the watermark without using the Iceberg catalog
+        env:
+          LAKEHOUSE: abfss://${{ vars.WS_ID }}@onelake.dfs.fabric.microsoft.com/${{ vars.LH_ID }}
+        run: |
+          export ONELAKE_TOKEN=$(az account get-access-token --resource https://storage.azure.com/ --query accessToken -o tsv)
+          echo "::add-mask::$ONELAKE_TOKEN"
+          python catalog/backup_watermark.py
