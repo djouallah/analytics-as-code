@@ -124,7 +124,7 @@ export function asked(queries, state) {
     demand: queries.demand(intraday),
     demandPeak: queries.demandPeak(intraday),
     price: queries.price(intraday),
-    averagePrice: queries.averagePrice(),
+    averagePrice: queries.averagePrice(), weightedPrice: queries.weightedPrice(),
     generatorCount: queries.generatorCount(),
     emissions: queries.emissions(intraday),
     renewableShareByPeriod: queries.renewableShareByPeriod(intraday),

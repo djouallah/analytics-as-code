@@ -19,7 +19,7 @@
     } catch {}
   </script>
   <link rel="preconnect" href="https://cdn.jsdelivr.net">
-  <script src="https://cdn.jsdelivr.net/npm/echarts@5.5.1/dist/echarts.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/echarts@6.1.0/dist/echarts.min.js"></script>
   <style>
     /* The chrome is monochrome: surfaces, ink and hairlines. Colour belongs to the data (the
        fuels, the regions, the price bands) and to status, which always comes with an arrow
@@ -990,7 +990,8 @@
           handleStyle: { color: cssVar('--card'), borderColor: muted }, moveHandleStyle: { color: line },
           emphasis: { handleStyle: { borderColor: text }, moveHandleStyle: { color: muted } },
           brushStyle: { color: cssVar('--hover') }, textStyle: { color: muted } },
-        visualMap: { textStyle: { color: muted }, handleStyle: { color: cssVar('--card'), borderColor: muted } },
+        // ECharts 6 pads the scale by 15, into the axis labels above it.
+        visualMap: { padding: 5, textStyle: { color: muted }, handleStyle: { color: cssVar('--card'), borderColor: muted } },
       });
       (chartTheme.done ??= new Set()).add(name);
       return name;
