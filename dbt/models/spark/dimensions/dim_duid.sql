@@ -1,9 +1,9 @@
--- DUID dimension (Sail): exact same 18 columns, types, casing, normalization and merge
+-- DUID dimension (Sail): exact same 19 columns, types, casing, normalization and merge
 -- semantics (insert new, update changed, delete nothing) as dbt/models/duckdb/dimensions/dim_duid.sql.
 {%- set columns = ['DUID', 'Region', 'FuelSourceDescriptor', 'Participant', 'State', 'latitude',
                    'longitude', 'StationName', 'TechnologyType', 'RegCapMW', 'MaxCapMW',
-                   'StorageMWh', 'Renewable', 'Classification', 'CO2eFactor', 'Storage', 'Plant',
-                   'Owner'] -%}
+                   'StorageMWh', 'Renewable', 'Classification', 'CO2eFactor', 'Storage', 'IsLoad',
+                   'Plant', 'Owner'] -%}
 {%- set changed = [] -%}
 {%- for c in columns if c != 'DUID' -%}
   {%- do changed.append('DBT_INTERNAL_DEST.`' ~ c ~ '` IS DISTINCT FROM DBT_INTERNAL_SOURCE.`' ~ c ~ '`') -%}
@@ -63,6 +63,8 @@ WITH
       TRY_CAST(`Max Cap generation (MW)` AS DOUBLE) AS MaxCapMW,
       TRY_CAST(`Maximum storage capacity` AS DOUBLE) AS StorageMWh,
       trim(replace(Classification, '*', '')) AS Classification,
+      coalesce(lower(`Dispatch Type`) LIKE '%load%', false)
+        AND NOT (startswith(DUID, 'DRX') OR startswith(DUID, 'RT_')) AS IsLoad,
       CASE WHEN lower(`Dispatch Type`) LIKE '%load%' THEN 1 ELSE 0 END AS priority
     FROM sail_registration
     WHERE length(DUID) > 2
@@ -78,6 +80,8 @@ WITH
       TRY_CAST(`Max Cap generation (MW)` AS DOUBLE) AS MaxCapMW,
       TRY_CAST(`Maximum storage capacity` AS DOUBLE) AS StorageMWh,
       CAST(NULL AS STRING) AS Classification,
+      coalesce(lower(`Dispatch Type`) LIKE '%load%', false)
+        AND NOT (startswith(DUID, 'DRX') OR startswith(DUID, 'RT_')) AS IsLoad,
       2 AS priority
     FROM sail_duid_unregistered
     WHERE length(DUID) > 2
@@ -94,9 +98,31 @@ WITH
       min_by(RegCapMW, priority) AS RegCapMW,
       min_by(MaxCapMW, priority) AS MaxCapMW,
       min_by(StorageMWh, priority) AS StorageMWh,
-      min_by(Classification, priority) AS Classification
+      min_by(Classification, priority) AS Classification,
+      min_by(IsLoad, priority) AS IsLoad
     FROM duid_aemo_ranked
     GROUP BY DUID
+  ),
+
+  duid_aemo_fixed AS (
+    SELECT
+      DUID,
+      Region,
+      CASE
+        WHEN lower(trim(TechnologyType)) = 'battery and inverter' THEN 'Grid'
+        WHEN IsLoad AND trim(FuelSourceDescriptor) = '-' THEN 'Water'
+        WHEN lower(trim(FuelSourceDescriptor)) = 'natrual gas/ diesel' THEN 'Natural gas / diesel'
+        ELSE FuelSourceDescriptor
+      END AS FuelSourceDescriptor,
+      Participant,
+      StationName,
+      TechnologyType,
+      CASE WHEN NOT IsLoad THEN RegCapMW END AS RegCapMW,
+      CASE WHEN NOT IsLoad THEN MaxCapMW END AS MaxCapMW,
+      StorageMWh,
+      Classification,
+      IsLoad
+    FROM duid_aemo
   ),
 
   wa_facilities AS (
@@ -118,7 +144,8 @@ WITH
       CAST(NULL AS DOUBLE) AS RegCapMW,
       CAST(NULL AS DOUBLE) AS MaxCapMW,
       CAST(NULL AS DOUBLE) AS StorageMWh,
-      CAST(NULL AS STRING) AS Classification
+      CAST(NULL AS STRING) AS Classification,
+      false AS IsLoad
     FROM wa_facilities
     LEFT JOIN sail_wa_energy ON wa_facilities.DUID = sail_wa_energy.DUID
   ),
@@ -134,13 +161,14 @@ WITH
       CAST(NULL AS DOUBLE) AS RegCapMW,
       CAST(NULL AS DOUBLE) AS MaxCapMW,
       CAST(NULL AS DOUBLE) AS StorageMWh,
-      CAST(NULL AS STRING) AS Classification
+      CAST(NULL AS STRING) AS Classification,
+      false AS IsLoad
     FROM states
     WHERE RegionID <> 'WA1'
   ),
 
   duid_all AS (
-    SELECT * FROM duid_aemo
+    SELECT * FROM duid_aemo_fixed
     UNION ALL
     SELECT * FROM duid_wa
     UNION ALL
@@ -209,7 +237,8 @@ WITH
       first(renewable_fuels.fuel IS NOT NULL) AS Renewable,
       first(a.Classification) AS Classification,
       first(co2e.factor) AS CO2eFactor,
-      first(coalesce(lower(trim(a.FuelSourceDescriptor)) = 'grid', false)) AS Storage
+      first(coalesce(lower(trim(a.FuelSourceDescriptor)) = 'grid', false)) AS Storage,
+      first(a.IsLoad) AS IsLoad
     FROM duid_all a
     JOIN states ON a.Region = states.RegionID
     LEFT JOIN geo ON a.DUID = geo.duid
@@ -235,7 +264,8 @@ WITH
       Renewable,
       Classification,
       CO2eFactor,
-      Storage
+      Storage,
+      IsLoad
     FROM units
   )
 
@@ -256,6 +286,7 @@ SELECT
   Classification,
   CO2eFactor,
   Storage,
+  IsLoad,
   coalesce(max(StationName) OVER (PARTITION BY lower(StationName)), DUID) AS Plant,
   coalesce(
     max(Participant) OVER (PARTITION BY lower(Participant)),

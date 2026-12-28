@@ -35,6 +35,10 @@ on:
         description: 'Once: add rooftop solar (units ROOFTOP_<region>) to fct_summary for all its history, and to the daily and hourly tables for what they hold'
         type: boolean
         default: false
+      correct_loads:
+        description: 'Once: turn the sign of the loads (pumps, batteries charging before 2024) in the stored rows (catalog/correct_loads.py)'
+        type: boolean
+        default: false
       engine:
         description: 'Transformation engine (ingestion is engine-neutral via ingestion/ingest.py)'
         type: choice
@@ -101,7 +105,7 @@ jobs:
       - name: Install ingestion packages
         run: pip install -r ingestion/requirements.txt
       - name: Install DuckDB packages
-        if: env.ENGINE == 'duckdb' || (github.event_name == 'workflow_dispatch' && inputs.rebuild != '')
+        if: env.ENGINE == 'duckdb' || (github.event_name == 'workflow_dispatch' && (inputs.rebuild != '' || inputs.correct_loads))
         run: pip install -r dbt/requirements/duckdb.txt
       - name: Install Sail packages
         if: env.ENGINE == 'sail'
@@ -140,7 +144,7 @@ jobs:
           sudo mkdir -p /mnt/spark_spill && sudo chown "$USER" /mnt/spark_spill
           echo "SPARK_LOCAL_DIRS=/mnt/spark_spill" >> "$GITHUB_ENV"
       - name: Cache DuckDB extensions
-        if: env.ENGINE == 'duckdb' || (github.event_name == 'workflow_dispatch' && inputs.rebuild != '')
+        if: env.ENGINE == 'duckdb' || (github.event_name == 'workflow_dispatch' && (inputs.rebuild != '' || inputs.correct_loads))
         # Extension binaries sit in a folder per duckdb version: a newer duckdb installs its own.
         uses: actions/cache@v4
         with:
@@ -209,3 +213,12 @@ jobs:
         run: >-
           python dbt/runners/run_polars.py ${{ inputs.debug && '--debug' || '' }} run --select tag:powerbi
           ${{ inputs.backfill_rooftop && '--vars "{backfill_rooftop: true}"' || '' }}
+      - name: Correct the loads' sign
+        # Dispatch-only, once. After the dbt steps: dim_duid has to say which units are loads.
+        # With a token of its own: the job's may be near its end by now.
+        if: github.event_name == 'workflow_dispatch' && inputs.correct_loads
+        run: |
+          ONELAKE_TOKEN=$(az account get-access-token --resource https://storage.azure.com/ --query accessToken -o tsv)
+          echo "::add-mask::$ONELAKE_TOKEN"
+          export ONELAKE_TOKEN
+          python catalog/correct_loads.py

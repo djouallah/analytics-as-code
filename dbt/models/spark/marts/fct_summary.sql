@@ -70,7 +70,7 @@ daily_summary AS (
     s.DATE AS date,
     CAST(date_format(s.SETTLEMENTDATE, 'HHmm') AS INT) AS time,
     s.DUID,
-    MAX(s.INITIALMW) AS mw,
+    MAX(CASE WHEN d.IsLoad THEN -ABS(s.INITIALMW) ELSE s.INITIALMW END) AS mw,
     MAX(p.RRP) AS price
   FROM {{ ref('fct_scada') }} s
   JOIN {{ ref('dim_duid') }} d ON s.DUID = d.DUID
@@ -92,7 +92,7 @@ daily_summary AS (
     s.DATE AS date,
     CAST(date_format(s.SETTLEMENTDATE, 'HHmm') AS INT) AS time,
     s.DUID,
-    MAX(s.INITIALMW) AS mw,
+    MAX(CASE WHEN d.IsLoad THEN -ABS(s.INITIALMW) ELSE s.INITIALMW END) AS mw,
     MAX(p.RRP) AS price
   FROM {{ ref('fct_scada_today') }} s
   JOIN {{ ref('dim_duid') }} d ON s.DUID = d.DUID

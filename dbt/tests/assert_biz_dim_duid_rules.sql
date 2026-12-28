@@ -3,6 +3,7 @@
 --   * Five ROOFTOP_<region> units exist for the 5 NEM regions with Renewable = true, Storage = false,
 --     no registered capacity, no classification, and Owner = 'Rooftop solar (AEMO estimate)'
 --   * Capacities and CO2eFactor are never negative
+--   * A battery is storage whatever fuel AEMO's list gives it, and a load has no generating capacity
 
 WITH expected_rooftop AS (
   SELECT unnest(['ROOFTOP_NSW1', 'ROOFTOP_QLD1', 'ROOFTOP_SA1', 'ROOFTOP_TAS1', 'ROOFTOP_VIC1']) AS DUID
@@ -31,6 +32,18 @@ WHERE starts_with(DUID, 'ROOFTOP_')
     OR RegCapMW IS NOT NULL
     OR Classification IS NOT NULL
     OR COALESCE(Owner, '') <> 'Rooftop solar (AEMO estimate)')
+
+UNION ALL
+
+SELECT 'battery_not_storage' AS rule, DUID, COALESCE(FuelSourceDescriptor, '') AS detail
+FROM {{ ref('dim_duid') }}
+WHERE lower(TechnologyType) = 'battery and inverter' AND NOT Storage
+
+UNION ALL
+
+SELECT 'load_with_capacity' AS rule, DUID, COALESCE(FuelSourceDescriptor, '') AS detail
+FROM {{ ref('dim_duid') }}
+WHERE IsLoad AND (RegCapMW IS NOT NULL OR MaxCapMW IS NOT NULL)
 
 UNION ALL
 

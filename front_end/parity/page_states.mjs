@@ -91,7 +91,7 @@ export function pageOf(createQueries, newest) {
 }
 
 // Every state: three ranges by five filters. The last sets two unit filters that no unit
-// passes together (HPR1 is registered as Wind, BALDHWF1 is Wind): a regional query reads the
+// passes together (HPR1 is a battery, BALDHWF1 is Wind): a regional query reads the
 // regions of the units that pass both, none, not the regions of the units that pass each
 // (2026-10-07).
 export function states(to) {

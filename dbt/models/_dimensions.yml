@@ -19,7 +19,7 @@ models:
       - name: State
         description: State name derived from the region
       - name: FuelSourceDescriptor
-        description: Fuel/technology of the unit (e.g. Solar, Wind, Coal), title-cased; null for the unlisted loads AEMO gives no energy source for
+        description: Fuel/technology of the unit (e.g. Solar, Wind, Coal), title-cased; "Grid" for every unit whose technology is a battery, whatever AEMO's list says; null for the unlisted loads AEMO gives no energy source for
       - name: Participant
         description: Registered market participant that operates the unit
       - name: latitude
@@ -31,9 +31,9 @@ models:
       - name: TechnologyType
         description: AEMO technology descriptor, e.g. "Battery and Inverter", "Steam Sub-Critical"; null for WA and for units not on the registration list
       - name: RegCapMW
-        description: Registered generating capacity (MW); the capacity-factor denominator
+        description: Registered generating capacity (MW), the capacity-factor denominator; null for a load
       - name: MaxCapMW
-        description: Maximum generating capacity (MW)
+        description: Maximum generating capacity (MW); null for a load
       - name: StorageMWh
         description: Maximum storage capacity (MWh) for batteries; null otherwise
       - name: Renewable
@@ -50,6 +50,10 @@ models:
         description: The unit's CO2-e emissions factor, t per MWh sent out, from AEMO's MMSDM GENUNITS through DUALLOC (its gensets' factors averaged by registered capacity), for registered and unregistered units alike; null for loads, for the gensets AEMO lists "On Exclusion List", and for WA
       - name: Storage
         description: True when the unit is storage, a battery (the fuel "Grid"); false otherwise, units with no fuel included. The one place the rule lives
+        tests:
+          - not_null
+      - name: IsLoad
+        description: True when the unit is registered to consume - a pump, a data centre, a battery's charging side before 2024; its MW is negative in fct_summary. False for the demand response (DRX) and reserve trader (RT_) units, whose MW is demand taken off the grid
         tests:
           - not_null
       - name: Plant

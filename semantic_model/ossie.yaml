@@ -158,7 +158,7 @@ datasets:
             - dialect: ANSI_SQL
               expression: RegCapMW
         datatype: Float
-        description: Registered generating capacity, MW.
+        description: Registered generating capacity, MW; blank for a load.
         custom_extensions:
           - vendor_name: POWER_BI
             data: '{"sourceLineageTag":"RegCapMW","summarizeBy":"none"}'
@@ -168,7 +168,7 @@ datasets:
             - dialect: ANSI_SQL
               expression: MaxCapMW
         datatype: Float
-        description: Maximum generating capacity, MW.
+        description: Maximum generating capacity, MW; blank for a load.
         custom_extensions:
           - vendor_name: POWER_BI
             data: '{"sourceLineageTag":"MaxCapMW","summarizeBy":"none"}'
@@ -275,7 +275,7 @@ datasets:
             - dialect: ANSI_SQL
               expression: mw
         datatype: Decimal
-        description: MW in that 5 minutes; a battery charging is negative.
+        description: MW in that 5 minutes; a battery charging, or a load (a pump) running, is negative.
         custom_extensions:
           - vendor_name: POWER_BI
             data: '{"sourceLineageTag":"mw","summarizeBy":"none","formatString":"#,##0.00"}'
@@ -1208,7 +1208,7 @@ metrics:
                 IF([Reads 5 minutes],
                     CONVERT(SUMX(fct_summary, MIN(fct_summary[mw], 0)), DOUBLE) / 12,
                     SUM(fct_summary_daily[charging_mwh]) + CONVERT(CALCULATE(SUMX(fct_summary, MIN(fct_summary[mw], 0)), KEEPFILTERS(dim_calendar[date] > _last)), DOUBLE) / 12)
-    description: "Energy the batteries took, negative. Which table: fct_summary when a time of day is asked for (dim_time is filtered or grouped) or a column of fct_summary is filtered; otherwise fct_summary_daily, plus fct_summary for the days after the newest one the daily table holds ([Newest whole day]). The number is the same from either. CONVERT is there because MW is a fixed decimal: divided as one, the energy of a small unit at one 5-minute time is rounded to 4 decimals."
+    description: "Energy taken, negative: batteries charging, and the loads (dim_duid.IsLoad: pumps, data centres). Which table: fct_summary when a time of day is asked for (dim_time is filtered or grouped) or a column of fct_summary is filtered; otherwise fct_summary_daily, plus fct_summary for the days after the newest one the daily table holds ([Newest whole day]). The number is the same from either. CONVERT is there because MW is a fixed decimal: divided as one, the energy of a small unit at one 5-minute time is rounded to 4 decimals."
     custom_extensions:
       - vendor_name: POWER_BI
         data: '{"table":"fct_summary","formatString":"#,##0"}'
@@ -1338,7 +1338,7 @@ metrics:
       dialects:
         - dialect: DAX
           expression: SUMX(fct_summary, MIN(fct_summary[mw], 0))
-    description: "What the batteries are taking in MW at a 5-minute time, negative, always from fct_summary: read it at one time, like [Generation MW]. For energy use [Charging MWh]."
+    description: "What the batteries and the loads (pumps, data centres) are taking in MW at a 5-minute time, negative, always from fct_summary: read it at one time, like [Generation MW]. For energy use [Charging MWh]."
     custom_extensions:
       - vendor_name: POWER_BI
         data: '{"table":"fct_summary","formatString":"#,##0"}'

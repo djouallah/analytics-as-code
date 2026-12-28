@@ -11,8 +11,8 @@
     compares and what the merge's update condition looks at. -#}
 {%- set columns = ['DUID', 'Region', 'FuelSourceDescriptor', 'Participant', 'State', 'latitude',
                    'longitude', 'StationName', 'TechnologyType', 'RegCapMW', 'MaxCapMW',
-                   'StorageMWh', 'Renewable', 'Classification', 'CO2eFactor', 'Storage', 'Plant',
-                   'Owner'] -%}
+                   'StorageMWh', 'Renewable', 'Classification', 'CO2eFactor', 'Storage', 'IsLoad',
+                   'Plant', 'Owner'] -%}
 {%- set changed = [] -%}
 {%- for c in columns if c != 'DUID' -%}
   {%- do changed.append('DBT_INTERNAL_DEST.' ~ c ~ ' IS DISTINCT FROM DBT_INTERNAL_SOURCE.' ~ c) -%}
@@ -63,6 +63,11 @@ WITH
   -- technology and no classification column, and no fuel for the loads AEMO gives no energy
   -- source for. Classification is the list's own (Scheduled, Semi-Scheduled, Non-Scheduled),
   -- without the footnote stars some rows carry.
+  -- IsLoad: a unit registered to consume (a pump, a data centre, a battery's charging side
+  -- until AEMO made each battery one bidirectional unit in 2024). AEMO publishes a load's
+  -- consumption as a positive MW, so fct_summary turns the sign. Not the demand response
+  -- (DRX...) and reserve trader (RT_...) units: registered as loads too, but their MW is
+  -- demand taken off the grid.
   duid_aemo_ranked AS (
     -- A DUID has no whitespace in it; the list's has two that end in a newline (HASTING1,
     -- HASTING2), which no fact's DUID would match.
@@ -73,6 +78,8 @@ WITH
            TRY_CAST("Max Cap generation (MW)" AS DOUBLE) AS MaxCapMW,
            TRY_CAST("Maximum storage capacity" AS DOUBLE) AS StorageMWh,
            trim(replace(Classification, '*', '')) AS Classification,
+           coalesce("Dispatch Type" ILIKE '%load%', false)
+             AND NOT (starts_with(DUID, 'DRX') OR starts_with(DUID, 'RT_')) AS IsLoad,
            CASE WHEN "Dispatch Type" ILIKE '%load%' THEN 1 ELSE 0 END AS priority
     FROM read_csv({{ source('duid_reference', 'registration') }}, all_varchar = true)
     WHERE length(DUID) > 2
@@ -84,6 +91,8 @@ WITH
            TRY_CAST("Max Cap generation (MW)" AS DOUBLE) AS MaxCapMW,
            TRY_CAST("Maximum storage capacity" AS DOUBLE) AS StorageMWh,
            NULL AS Classification,
+           coalesce("Dispatch Type" ILIKE '%load%', false)
+             AND NOT (starts_with(DUID, 'DRX') OR starts_with(DUID, 'RT_')) AS IsLoad,
            2
     FROM read_csv({{ source('duid_reference', 'duid_unregistered') }}, all_varchar = true)
     WHERE length(DUID) > 2
@@ -100,9 +109,29 @@ WITH
       arg_min(RegCapMW, priority) AS RegCapMW,
       arg_min(MaxCapMW, priority) AS MaxCapMW,
       arg_min(StorageMWh, priority) AS StorageMWh,
-      arg_min(Classification, priority) AS Classification
+      arg_min(Classification, priority) AS Classification,
+      arg_min(IsLoad, priority) AS IsLoad
     FROM duid_aemo_ranked
     GROUP BY DUID
+  ),
+
+  -- AEMO's list gives some units the wrong fuel: a battery at a wind or solar farm the farm's
+  -- (Hornsdale Power Reserve is "Wind"), the Wivenhoe and Shoalhaven pumps "-", and one
+  -- spelling. Fixed by the unit's technology, so a new such battery is right too. A unit
+  -- that is a battery and a solar farm behind one DUID (MVSES1) keeps its fuel.
+  -- And a load has no generating capacity: with one, hydro's capacity factor would
+  -- divide by 1.3 GW of pumps.
+  duid_aemo_fixed AS (
+    SELECT * REPLACE (
+      CASE
+        WHEN lower(trim(TechnologyType)) = 'battery and inverter' THEN 'Grid'
+        WHEN IsLoad AND trim(FuelSourceDescriptor) = '-' THEN 'Water'
+        WHEN lower(trim(FuelSourceDescriptor)) = 'natrual gas/ diesel' THEN 'Natural gas / diesel'
+        ELSE FuelSourceDescriptor
+      END AS FuelSourceDescriptor,
+      CASE WHEN NOT IsLoad THEN RegCapMW END AS RegCapMW,
+      CASE WHEN NOT IsLoad THEN MaxCapMW END AS MaxCapMW)
+    FROM duid_aemo
   ),
 
   wa_facilities AS (
@@ -130,7 +159,8 @@ WITH
       NULL::DOUBLE AS RegCapMW,
       NULL::DOUBLE AS MaxCapMW,
       NULL::DOUBLE AS StorageMWh,
-      NULL::VARCHAR AS Classification
+      NULL::VARCHAR AS Classification,
+      false AS IsLoad
     FROM wa_facilities
     LEFT JOIN wa_energy ON wa_facilities.DUID = wa_energy.DUID
   ),
@@ -148,13 +178,14 @@ WITH
       NULL::DOUBLE AS RegCapMW,
       NULL::DOUBLE AS MaxCapMW,
       NULL::DOUBLE AS StorageMWh,
-      NULL::VARCHAR AS Classification
+      NULL::VARCHAR AS Classification,
+      false AS IsLoad
     FROM states
     WHERE RegionID <> 'WA1'
   ),
 
   duid_all AS (
-    SELECT * FROM duid_aemo
+    SELECT * FROM duid_aemo_fixed
     UNION ALL
     SELECT * FROM duid_wa
     UNION ALL
@@ -221,17 +252,17 @@ SELECT
   -- is not. Compared in lower case, so it doesn't depend on the casing applied above.
   first(renewable_fuels.fuel IS NOT NULL) AS Renewable,
   -- How AEMO dispatches the unit (added 2026-10-04): Semi-Scheduled is a wind or solar farm
-  -- that can be capped, which is what curtailment is measured on. Not the fuel: Hornsdale
-  -- Power Reserve, a battery, is registered with the fuel "Wind". NULL for the units that
+  -- that can be capped, which is what curtailment is measured on. NULL for the units that
   -- are not on the registration list and for WA.
   first(a.Classification) AS Classification,
   -- t CO2-e per MWh (added 2026-10-07; see co2e). NULL for WA.
   first(co2e.factor) AS CO2eFactor,
   -- Whether the unit is storage (added 2026-10-07): a battery, the fuel "Grid". The one place
   -- the rule lives: the semantic model's measures and the dashboard read the column. A unit
-  -- with no fuel is not storage. Hornsdale Power Reserve's HPR1 is registered with the fuel
-  -- "Wind", so it is not storage here, and is renewable.
-  first(coalesce(lower(trim(a.FuelSourceDescriptor)) = 'grid', false)) AS Storage
+  -- with no fuel is not storage.
+  first(coalesce(lower(trim(a.FuelSourceDescriptor)) = 'grid', false)) AS Storage,
+  -- Whether the unit consumes (added 2026-12-28; see duid_aemo_ranked).
+  first(a.IsLoad) AS IsLoad
 FROM duid_all a
 JOIN states ON a.Region = states.RegionID
 LEFT JOIN geo ON a.duid = geo.duid

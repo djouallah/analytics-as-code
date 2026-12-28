@@ -67,6 +67,11 @@
 -- input of process_data.yml) makes it take all of rooftop's history, once: rooftop alone,
 -- about 2.5M rows, which is what the merge is handed.
 --
+-- LOADS (2026-12-28). A load's MW is negative here, like a battery's charging: AEMO publishes
+-- what a pump, or a battery's charging side before 2024, consumes as a positive number, and
+-- until then it was counted as output. fct_scada keeps it as published; dim_duid.IsLoad says
+-- which units. The rows written before were corrected once by catalog/correct_loads.py.
+--
 -- Tagged `powerbi`: process_data.yml builds the mart tables in a step of their own, after
 -- the landing facts they read, so a failure here cannot fail the load of those.
 {{ config(
@@ -136,7 +141,7 @@ daily_summary AS (
     s.DATE as date,
     CAST(strftime(s.SETTLEMENTDATE, '%H%M') AS INT) as time,
     s.DUID,
-    MAX(s.INITIALMW) as mw,
+    MAX(CASE WHEN d.IsLoad THEN -ABS(s.INITIALMW) ELSE s.INITIALMW END) as mw,
     MAX(p.RRP) as price
   FROM {{ ref('fct_scada') }} s
   -- INNER joins: `WHERE p.INTERVENTION = 0` always discarded null-price rows anyway,
@@ -161,7 +166,7 @@ daily_summary AS (
     s.DATE as date,
     CAST(strftime(s.SETTLEMENTDATE, '%H%M') AS INT) as time,
     s.DUID,
-    MAX(s.INITIALMW) as mw,
+    MAX(CASE WHEN d.IsLoad THEN -ABS(s.INITIALMW) ELSE s.INITIALMW END) as mw,
     MAX(p.RRP) as price
   FROM {{ ref('fct_scada_today') }} s
   JOIN {{ ref('dim_duid') }} d ON s.DUID = d.DUID

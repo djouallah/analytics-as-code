@@ -60,7 +60,7 @@ models:
         tests:
           - not_null
       - name: INITIALMW
-        description: Metered output of the unit at the start of the interval (MW); negative when a battery charges. Rows at 0 MW are kept here and left out by fct_summary
+        description: Metered output of the unit at the start of the interval (MW); negative when a battery charges or a load (a pump) runs. Rows at 0 MW are kept here and left out by fct_summary
       - name: TOTALCLEARED
         description: Dispatch target for the end of the interval (MW)
       - name: AVAILABILITY
@@ -234,7 +234,7 @@ models:
                 to: ref('dim_duid')
                 field: DUID
       - name: mw
-        description: Output for the interval (MW), DECIMAL(18,4); negative when a battery charges. Rows at 0 MW are left out
+        description: Output for the interval (MW), DECIMAL(18,4); negative when a battery charges or a load (a pump) runs. Rows at 0 MW are left out
         tests:
           - not_null
       - name: price
