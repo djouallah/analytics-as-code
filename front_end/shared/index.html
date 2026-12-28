@@ -1318,6 +1318,9 @@
       }
       return charts[id];
     }
+    // ECharts 6 cannot lay a map out in a box of no size (it throws): a map is drawn only while
+    // its tab is in view, and opening the tab draws it.
+    const inView = id => document.getElementById(id).clientWidth > 0;
     // A map keeps the pan and zoom the user gave it: every redraw is a full setOption, which
     // would otherwise put it back to its starting view.
     const _geoView = new Map();
@@ -2273,7 +2276,7 @@
     }
 
     function icShow(i) {
-      if (!icState.frames.length) return;
+      if (!icState.frames.length || !inView('chart-flowmap')) return;
       icState.frame = clampIndex(i, icState.frames.length);
       const { key, label } = icState.frames[icState.frame];
       document.getElementById('icFrame').value = String(icState.frame);
@@ -2930,6 +2933,7 @@
     }
 
     async function renderMap(seq) {
+      if (!inView('chart-map')) return;
       const mapReady = await registerAustraliaMap();
       if (seq !== _renderSeq) return;
       if (!mapReady) return showEmpty('chart-map', 'Map outline unavailable');
@@ -2959,6 +2963,7 @@
         emphasis: { itemStyle: { shadowBlur: 10, shadowColor: cssVar('--muted') }, scale: 1.3 },
       }));
 
+      if (!inView('chart-map')) return;   // the tab was left while the query ran
       const chart = getChart('chart-map');
       chart.setOption({
         geo: {
@@ -3100,6 +3105,7 @@
           if (tab === 'insights') guarded(renderInsights(_renderSeq));
           if (tab === 'history') guarded(renderHistory(_renderSeq));
           if (tab === 'flows') guarded(renderFlows(_renderSeq));
+          if (tab === 'dashboard') guarded(renderMap(_renderSeq));
         }
         // Charts drawn while hidden have zero size; resize once visible again. Not the hidden
         // ones: a chart resized to nothing keeps animating (the flow arrows) and draws errors.
