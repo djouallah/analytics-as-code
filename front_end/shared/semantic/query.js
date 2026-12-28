@@ -169,7 +169,9 @@ export function toDax(q) {
 // DAX -> SQL
 // =============================================================================
 
-const COMPILER = createCompiler(ossieToModel(OSSIE), { tableSource: t => `v_${t.name}`, assumeIntegrity: true, castOutput: false });
+// mixedCase false: no key is another in other letters' case (dbt's relationships tests and
+// assert_dim_duid_one_spelling), so text keys are joined as stored.
+const COMPILER = createCompiler(ossieToModel(OSSIE), { tableSource: t => `v_${t.name}`, assumeIntegrity: true, mixedCase: () => false, castOutput: false });
 
 // A DAX query as SQL. The same text is translated once.
 const _translated = new Map();

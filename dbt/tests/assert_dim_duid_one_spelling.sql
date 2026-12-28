@@ -4,9 +4,10 @@
 -- so two spellings of one name would be one group in the report and two on the page (found
 -- by the parity check, 2026-10-07: a station AEMO spells two ways). dim_duid folds
 -- StationName, Participant and TechnologyType, and Plant and Owner come from them; this keeps
--- every column a chart groups or filters by to one spelling, the fuel and region included.
+-- every column a chart groups or filters by to one spelling, the fuel and region included, and
+-- DUID, which the page's compiler joins as stored (query.js, mixedCase).
 
-{% set columns = ['Region', 'State', 'FuelSourceDescriptor', 'StationName', 'Participant',
+{% set columns = ['DUID', 'Region', 'State', 'FuelSourceDescriptor', 'StationName', 'Participant',
                   'TechnologyType', 'Classification', 'Plant', 'Owner'] %}
 
 {% for c in columns %}

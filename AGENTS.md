@@ -401,9 +401,10 @@ import is of the staged tree (`semantic/query.js` imports `./dax-sql/src/index.j
   page's) dax-sql reads itself, into the same syntax tree; `toSQL(dax)` is `dax-sql`'s compile of it
   over the data source's `v_<table>` views (staged next to the compiler as `semantic/dax-sql/`
   by `stagePage`), the same text once (a Map). **There is one compiler** (`COMPILER`), for the
-  page's queries, the SQL page's SELECTs and the Explore box alike, with one option of the
-  page's: `assumeIntegrity` (a dimension's key is read off the fact: the dbt tests keep the
-  data so). It casts nothing (`castOutput: false`): its columns keep the engine's types. How a
+  page's queries, the SQL page's SELECTs and the Explore box alike, with two options of the
+  page's: `assumeIntegrity` (a dimension's key is read off the fact) and `mixedCase: () => false`
+  (no key is another in other letters' case, so text keys are joined as stored); the dbt tests
+  keep the data so. It casts nothing (`castOutput: false`): its columns keep the engine's types. How a
   result reaches JavaScript is two other layers', each in one place: the engine (both DuckDB
   `data.js` open duckdb-wasm with `query: { castBigIntToDouble, castDecimalToDouble }`, so a
   BIGINT, HUGEINT or DECIMAL is a number, not a BigInt or an unscaled integer) and the page's
