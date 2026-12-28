@@ -703,7 +703,7 @@
 
   <div class="kpi-row">
     <div class="kpi-card"><div class="kpi-label">Total generation</div><div class="kpi-value skeleton" id="kpiGen">--</div><div class="kpi-sub" id="kpiGenSub">Average MW</div><div class="kpi-sub kpi-delta" id="kpiGenDelta"></div><svg class="kpi-spark" id="kpiGenSpark" aria-hidden="true"></svg></div>
-    <div class="kpi-card"><div class="kpi-label">Average price</div><div class="kpi-value skeleton" id="kpiPrice">--</div><div class="kpi-sub">$/MWh across regions</div><div class="kpi-sub kpi-delta" id="kpiPriceDelta"></div><svg class="kpi-spark" id="kpiPriceSpark" aria-hidden="true"></svg></div>
+    <div class="kpi-card"><div class="kpi-label">Average price</div><div class="kpi-value skeleton" id="kpiPrice">--</div><div class="kpi-sub" id="kpiPriceSub">$/MWh across regions</div><div class="kpi-sub kpi-delta" id="kpiPriceDelta"></div><svg class="kpi-spark" id="kpiPriceSpark" aria-hidden="true"></svg></div>
     <div class="kpi-card"><div class="kpi-label">Renewables</div><div class="kpi-value skeleton" id="kpiRE">--</div><div class="kpi-sub" id="kpiRESub">share of generation</div><div class="kpi-sub kpi-delta" id="kpiREDelta"></div><svg class="kpi-spark" id="kpiRESpark" aria-hidden="true"></svg></div>
     <div class="kpi-card"><div class="kpi-label">Emissions</div><div class="kpi-value skeleton" id="kpiCO2">--</div><div class="kpi-sub" id="kpiCO2Sub">t CO2-e per MWh</div><div class="kpi-sub kpi-delta" id="kpiCO2Delta"></div><svg class="kpi-spark" id="kpiCO2Spark" aria-hidden="true"></svg></div>
     <div class="kpi-card"><div class="kpi-label">Active generators</div><div class="kpi-value skeleton" id="kpiGens">--</div><div class="kpi-sub">units reporting</div></div>
@@ -1888,10 +1888,13 @@
     async function renderPrice(seq) {
       const intraday = isIntradayMode();
 
-      const [found, average] = await Promise.all([runQuery(queries.price(intraday)), runQuery(queries.averagePrice())]);
+      // A daily table (or a deployed model) from before the measure has no sums for it: the tile
+      // then says the plain average alone.
+      const weighted = intraday || data.has('v_fct_region_daily', 'price_demand') ? runQuery(queries.weightedPrice()).catch(e => { if (e?.skipped) throw e; return []; }) : [];
+      const [found, average, [byDemand]] = await Promise.all([runQuery(queries.price(intraday)), runQuery(queries.averagePrice()), weighted]);
       if (seq !== _renderSeq) return;
-      const data = found.filter(r => !r.total), together = found.filter(r => r.total);
-      if (!data.length) {
+      const rows = found.filter(r => !r.total), together = found.filter(r => r.total);
+      if (!rows.length) {
         _scrub.price = null;
         showEmpty('chart-price');
         setKpi('kpiPrice', '--');
@@ -1899,13 +1902,13 @@
         return;
       }
 
-      const { xKeys, xLabels } = buildTimeAxis(data, intraday);
-      const lookup = buildLookup(data,
+      const { xKeys, xLabels } = buildTimeAxis(rows, intraday);
+      const lookup = buildLookup(rows,
         row => intraday ? `${row.date}|${padTime(row.time)}|${row.Region}` : `${row.date}|${row.Region}`,
         row => row.avg_price
       );
 
-      const regions = [...new Set(data.map(d => d.Region))].sort();
+      const regions = [...new Set(rows.map(d => d.Region))].sort();
 
       const largeModeP = xKeys.length > 2000;
       const series = regions.map((region, i) => ({
@@ -1927,7 +1930,7 @@
       // One $15k interval flattens a week of $50-150 prices into a line on zero. "Clip spikes"
       // caps the axis at the 1st/99th percentile; the tooltip still shows the real value.
       const clip = document.getElementById('clipSpikes').checked;
-      const { lo: yMin = null, hi: yMax = null } = clip ? axisClip(data.map(d => d.avg_price), 0.01, 0.99, 50) : {};
+      const { lo: yMin = null, hi: yMax = null } = clip ? axisClip(rows.map(d => d.avg_price), 0.01, 0.99, 50) : {};
 
       // On the chart itself: its highest price (at the top edge, with an arrow, when the axis
       // is clipped below it), and the band below $0 when a price went there.
@@ -1937,7 +1940,7 @@
         series[top.si].markPoint = pinAt(top.i, off ? yMax : top.v, xKeys.length,
           `${off ? '↑ ' : ''}${fmtPrice(top.v)} ${short(regions[top.si])} · ${xLabels[top.i]}`);
       }
-      const lowest = smallestBy(data, d => d.avg_price)?.avg_price;
+      const lowest = smallestBy(rows, d => d.avg_price)?.avg_price;
       if (lowest < 0 && series.length) series[0].markArea = { silent: true, animation: false,
         itemStyle: { color: PRICE_BANDS[0].color, opacity: isLight() ? 0.08 : 0.12 },
         label: { show: true, position: 'insideBottomLeft', formatter: 'below $0', color: cssVar('--muted'), fontSize: 10 },
@@ -1969,7 +1972,7 @@
 
       // KPI: [Average price] over the range, and per interval (day) over the regions shown.
       if (average[0]?.avg == null) setKpi('kpiPrice', '--');
-      else setKpiNumber('kpiPrice', average[0].avg, v => '$' + v.toFixed(1));
+      else setKpiNumber('kpiPrice', average[0].avg, v => '$' + v.toFixed(1), byDemand?.avg == null ? '$/MWh across regions' : `$/MWh, ${fmtPrice(byDemand.avg, 1)} weighted by demand`);
       const priceAt = buildLookup(together, r => intraday ? `${r.date}|${padTime(r.time)}` : r.date, r => r.avg_price);
       setSpark('kpiPriceSpark', xKeys.map(k => priceAt.get(k) ?? null), true);
     }

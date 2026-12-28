@@ -405,6 +405,10 @@ models:
         description: Average operational demand of the day (MW); the day's energy is demand * 24
       - name: net_interchange
         description: Average net flow out of the region (MW); positive = export
+      - name: price_demand
+        description: The day's sum of price x demand over its 288 intervals ($/MWh x MW); over the sum of demand (demand * 288), the demand-weighted price
+        tests:
+          - not_null
 
   - name: fct_summary_daily
     description: For Power BI and the dashboard's long ranges - net energy per unit and day, with the day's average price of the unit's region. A day is written once the next-day files hold it whole. In schema mart

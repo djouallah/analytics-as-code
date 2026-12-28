@@ -2,6 +2,10 @@
 -- 5-minute intervals in fct_region. What the dashboard reads for ranges over 30 days, and
 -- what gives fct_summary_daily its price.
 --
+-- price_demand is the day's sum of price x demand, what the demand-weighted price sums at 5
+-- minutes (added 2026-12-28): the average of a product is not the product of the averages.
+-- DOUBLE, like fct_summary_daily's sums.
+--
 -- A day is written once, when fct_region holds its 288 intervals for the region (insert-only
 -- merge on the grain: a stored value is not revised; rebuild=fct_region_daily resets it).
 -- An incremental run looks at the days from six days before the newest one it holds on (from
@@ -44,7 +48,8 @@ SELECT
   date,
   CAST(AVG(price) AS DECIMAL(18, 4)) AS price,
   CAST(AVG(demand) AS DECIMAL(18, 4)) AS demand,
-  CAST(AVG(net_interchange) AS DECIMAL(18, 4)) AS net_interchange
+  CAST(AVG(net_interchange) AS DECIMAL(18, 4)) AS net_interchange,
+  SUM(CAST(price AS DOUBLE) * CAST(demand AS DOUBLE)) AS price_demand
 FROM {{ ref('fct_region') }}
 {{ in_window }}
 GROUP BY REGIONID, date

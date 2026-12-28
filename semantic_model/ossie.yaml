@@ -838,6 +838,16 @@ datasets:
         custom_extensions:
           - vendor_name: POWER_BI
             data: '{"sourceLineageTag":"net_interchange","summarizeBy":"none","formatString":"#,##0.00"}'
+      - name: price_demand
+        expression:
+          dialects:
+            - dialect: ANSI_SQL
+              expression: price_demand
+        datatype: Float
+        description: "The day's sum of price x demand over its 288 intervals: what [Demand-weighted price] sums at 5 minutes."
+        custom_extensions:
+          - vendor_name: POWER_BI
+            data: '{"sourceLineageTag":"price_demand","summarizeBy":"none","formatString":"#,##0"}'
     custom_extensions:
       - vendor_name: POWER_BI
         data: '{"sourceLineageTag":"[mart].[fct_region_daily]","partitions":[{"name":"fct_region_daily","mode":"directLake","source":{"type":"entity","entityName":"fct_region_daily","expressionSource":"DirectLake","schemaName":"mart"}}]}'
@@ -1502,6 +1512,22 @@ metrics:
                         288 * SUM(fct_region_daily[price]) + CALCULATE(SUM(fct_region[price]), KEEPFILTERS(dim_calendar[date] > _last)),
                         288 * COUNT(fct_region_daily[price]) + CALCULATE(COUNT(fct_region[price]), KEEPFILTERS(dim_calendar[date] > _last))))
     description: "The plain average of the 5-minute regional prices in the selection, $/MWh. Which table: fct_region when a time of day is asked for or a column of fct_region is filtered; otherwise fct_region_daily (a day there is 288 intervals), plus fct_region for the days after the newest one it holds ([Newest whole day regional]). The daily table is what lets a reader that cannot hold years of 5-minute rows, a browser, ask the same measure over a long range."
+    custom_extensions:
+      - vendor_name: POWER_BI
+        data: '{"table":"fct_region","formatString":"$#,##0.00"}'
+  - name: Demand-weighted price
+    expression:
+      dialects:
+        - dialect: DAX
+          expression: |-
+            VAR _last = [Newest whole day regional]
+            RETURN
+                IF([Reads 5 minutes regional],
+                    DIVIDE(SUMX(fct_region, CONVERT(fct_region[price], DOUBLE) * fct_region[demand]), SUM(fct_region[demand])),
+                    DIVIDE(
+                        SUM(fct_region_daily[price_demand]) + CALCULATE(SUMX(fct_region, CONVERT(fct_region[price], DOUBLE) * fct_region[demand]), KEEPFILTERS(dim_calendar[date] > _last)),
+                        288 * SUM(fct_region_daily[demand]) + CALCULATE(SUM(fct_region[demand]), KEEPFILTERS(dim_calendar[date] > _last))))
+    description: "The price a MWh of demand paid, $/MWh: the 5-minute regional prices weighted by operational demand (rooftop solar is not in it). [Average price] counts every interval and region alike; this one counts the evening peak, and the larger regions, for what they use. Which table: as [Average price], fct_region_daily's stored sums or fct_region."
     custom_extensions:
       - vendor_name: POWER_BI
         data: '{"table":"fct_region","formatString":"$#,##0.00"}'

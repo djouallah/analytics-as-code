@@ -230,6 +230,7 @@ export function createQueries(page) {
         where: queries.wherePrice(), orderBy: byTime(intraday) });
     },
     averagePrice: () => q({ select: { avg: m('Average price') }, where: queries.wherePrice() }),
+    weightedPrice: () => q({ select: { avg: m('Demand-weighted price') }, where: queries.wherePrice() }),
 
     // --- Dashboard: KPIs ---
     generatorCount: () => q({ select: { cnt: m('Units') }, where: queries.whereGen() }),

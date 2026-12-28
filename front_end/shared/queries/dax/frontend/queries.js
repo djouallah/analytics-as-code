@@ -259,6 +259,8 @@ export function createQueries(page) {
     },
     // The plain average over the range: the price KPI, and the capture chart's dashed line.
     averagePrice: () => ({ select: { avg: 'Average price' }, where: queries.wherePrice() }),
+    // The same, each interval counted for its demand: under the price KPI.
+    weightedPrice: () => ({ select: { avg: 'Demand-weighted price' }, where: queries.wherePrice() }),
 
     // --- Dashboard: KPIs (and the Renewables chart, which draws the KPI's rows) ---
     generatorCount: () => ({ select: { cnt: 'Units' }, where: queries.whereGen() }),

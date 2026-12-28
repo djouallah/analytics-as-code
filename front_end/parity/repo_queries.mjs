@@ -44,6 +44,7 @@ export const pageQueries = (createQueries, state, run) => {
       demandPeak: queries.demandPeak(intraday),
       price: queries.price(intraday),
       averagePrice: queries.averagePrice(),
+    weightedPrice: queries.weightedPrice(),
       generatorCount: queries.generatorCount(),
       emissions: queries.emissions(intraday),
       renewableShareByPeriod: queries.renewableShareByPeriod(intraday),

@@ -61,7 +61,8 @@ CREATE TABLE v_fct_region_daily AS
     r AS (SELECT "Region" AS "REGIONID" FROM v_dim_region WHERE "Region" <> 'WA1')
   SELECT "REGIONID", date, CAST((hash(date, "REGIONID") % 300)::INT - 40 AS DECIMAL(15,5)) AS price,
     CAST(1000 + (hash(date, "REGIONID", 1) % 8000)::INT AS DECIMAL(15,5)) AS demand,
-    CAST((hash(date, "REGIONID", 2) % 400)::INT - 200 AS DECIMAL(15,5)) AS net_interchange
+    CAST((hash(date, "REGIONID", 2) % 400)::INT - 200 AS DECIMAL(15,5)) AS net_interchange,
+    CAST((hash(date, "REGIONID", 3) % 90000000)::INT AS DOUBLE) AS price_demand
   FROM k, r;
 CREATE TABLE v_dim_interconnector AS SELECT * FROM (VALUES ('N-Q', 'NSW1', 'QLD1', 'NSW to QLD'), ('V-S', 'VIC1', 'SA1', 'VIC to SA'), ('T-V', 'TAS1', 'VIC1', 'Basslink'))
   t(interconnector, from_region, to_region, description);

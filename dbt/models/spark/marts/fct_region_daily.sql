@@ -36,7 +36,8 @@ SELECT
   date,
   CAST(AVG(price) AS DECIMAL(18, 4)) AS price,
   CAST(AVG(demand) AS DECIMAL(18, 4)) AS demand,
-  CAST(AVG(net_interchange) AS DECIMAL(18, 4)) AS net_interchange
+  CAST(AVG(net_interchange) AS DECIMAL(18, 4)) AS net_interchange,
+  SUM(CAST(price AS DOUBLE) * CAST(demand AS DOUBLE)) AS price_demand
 FROM {{ ref('fct_region') }}
 {{ in_window }}
 GROUP BY REGIONID, date
