@@ -105,7 +105,7 @@ export function states(to) {
 
 // The queries that depend on no state: the filter lists.
 export const lists = queries => ({ regions: queries.regions, regionNames: queries.regionNames, fuels: queries.fuels,
-  allDuids: queries.allDuids, oldestDate: queries.oldestDate, flowUnits: queries.flowUnits,
+  allDuids: queries.allDuids, unitsWithData: queries.unitsWithData, oldestDate: queries.oldestDate, flowUnits: queries.flowUnits,
   interconnectors: queries.interconnectors, stationUnits: queries.stationUnits('Hornsdale Power Reserve') });
 
 // What each chart asks in a state, with the arguments index.html passes.

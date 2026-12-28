@@ -74,6 +74,10 @@
     #status.connected .dot { background: var(--good); box-shadow: 0 0 6px var(--good); }
     #status.error .dot { background: var(--bad); box-shadow: 0 0 6px var(--bad); }
     #status.error { color: var(--bad); }
+    /* Connected, but the newest interval is older than the hourly runs explain. */
+    #status.connected.late .dot { background: var(--warn); box-shadow: 0 0 6px var(--warn); }
+    .newer-btn { border: 1px solid var(--good); color: var(--good); background: none; border-radius: 999px; padding: 0.25rem 0.75rem; font-size: 0.78rem; font-weight: 600; cursor: pointer; white-space: nowrap; }
+    .newer-btn:hover { background: var(--good); color: var(--card); }
     #status.loading .dot { background: var(--warn); box-shadow: 0 0 6px var(--warn); animation: pulse 1.2s infinite; }
     @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.3; } }
     /* A long download (a host's onProgress: the Fabric app's first visit): a card over the
@@ -117,6 +121,7 @@
     .duid-list { max-height: 240px; overflow-y: auto; }
     .duid-list label, .multi-dropdown .dd-panel label { display: flex; align-items: center; gap: 0.45rem; padding: 0.3rem 0.7rem; cursor: pointer; font-size: 0.8rem; color: var(--text); text-transform: none; letter-spacing: normal; font-weight: 400; }
     .duid-list label:hover, .multi-dropdown .dd-panel label:hover { background: var(--hover); }
+    .duid-list .duid-note { padding: 0.45rem 0.7rem; font-size: 0.76rem; color: var(--muted); border-top: 1px solid var(--hairline); }
     .multi-dropdown .dd-panel label.disabled { color: var(--disabled); cursor: default; }
     input[type=checkbox], input[type=range] { accent-color: var(--accent); }
 
@@ -455,6 +460,38 @@
       .info-panel { position: fixed; left: 1rem; right: 1rem; top: 6rem; width: auto; }
       .mix-legend { display: flex; flex-wrap: wrap; }
       .mix-legend .mix-chip { width: auto; height: auto; }
+      /* A phone gets to the first chart sooner: the filters two to a row under no visible
+         label (their first option names them; the label stays for a screen reader), the
+         regions a list, and the generation chart before the KPI tiles. */
+      .topbar { padding: 0.7rem var(--gutter) 0.4rem; gap: 0.5rem 1rem; }
+      .tab-btn { padding: 0.4rem 0.7rem; }
+      .filter-bar { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.45rem; padding: 0.45rem var(--gutter); }
+      .filter-group > label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+      .filter-group > select, .filter-group > input[type=date], .duid-dropdown, .duid-trigger { width: 100%; min-width: 0; }
+      .filter-group.presets { justify-content: space-between; }
+      .preset-btn { padding: 0.28rem 0.4rem; }
+      .filter-group.units { order: 1; }
+      .filter-group.presets { order: 2; }
+      .hero { gap: 0.8rem; padding: 0.9rem 1rem; }
+      .hero-figure { font-size: 2.6rem; }
+      .mix-bar { height: 30px; }
+      .mix-legend { margin-top: 0.5rem; gap: 0.25rem; }
+      .mix-chip { font-size: 0.74rem; padding: 0.12rem 0.5rem; }
+      .hero-regions { grid-template-columns: 1fr; gap: 3px; }
+      .region-tile { display: flex; align-items: center; gap: 0.6rem; padding: 0.3rem 0.6rem; border-radius: 8px; }
+      .region-tile:hover { transform: none; }
+      .region-tile .rt-row { display: contents; }
+      .region-tile .rt-meta { display: none; }
+      .rt-band { order: -1; flex: none; width: 4px; height: 14px; margin: 0; }
+      .rt-code { width: 2.4rem; }
+      .rt-price { font-size: 0.95rem; }
+      .rt-net { margin-left: auto; }
+      #view-dashboard { display: flex; flex-direction: column; gap: var(--gap); padding-bottom: 1.5rem; }
+      #view-dashboard .charts { display: contents; }
+      #view-dashboard .chart-card { order: 3; margin: 0 var(--gutter); }
+      #view-dashboard .chart-card.full-width { order: 1; }
+      #view-dashboard .kpi-row { order: 2; padding-top: 0; }
+      #view-dashboard .hero { margin-bottom: 0; }
     }
     /* --- One screen. On a desktop the page does not scroll: the header is one band (two lines
        when it doesn't fit on one), each tab fills what it leaves, and a chart takes the height
@@ -597,6 +634,7 @@
       <button class="tab-btn" data-tab="logs" role="tab" id="tab-logs" aria-selected="false" aria-controls="view-logs" tabindex="-1">Logs</button>
     </div>
     <div class="top-actions">
+      <button type="button" class="newer-btn" id="newerData" title="Newer data has been published since this page was loaded" hidden>New data: reload</button>
       <div id="status" class="loading" role="status" aria-live="polite"><span class="dot" aria-hidden="true"></span><span id="statusText">Loading...</span></div>
       <a href="https://github.com/djouallah/analytics-as-code" target="_blank" rel="noopener" class="header-link" title="View on GitHub" aria-label="View on GitHub"><svg height="16" width="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.6 7.6 0 0 1 2-.27c.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg></a>
       <a href="/how/" target="_blank" rel="noopener" class="header-link" title="How it works: data engineering, the catalog between them, and how a BI engine answers a click, live">How it works</a>
@@ -617,12 +655,12 @@
       <label for="fuelFilter">Fuel</label>
       <select id="fuelFilter"><option value="">All Fuel Types</option></select>
     </div>
-    <div class="filter-group">
-      <label for="duidTrigger">DUID</label>
+    <div class="filter-group units">
+      <label for="duidTrigger">Unit</label>
       <div class="duid-dropdown" id="duidDropdown">
-        <button class="duid-trigger" id="duidTrigger" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="duidPanel">All DUIDs</button>
+        <button class="duid-trigger" id="duidTrigger" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="duidPanel">All Units</button>
         <div class="duid-panel" id="duidPanel">
-          <input type="text" class="duid-search" id="duidSearch" placeholder="Search DUIDs..." aria-label="Search DUIDs">
+          <input type="text" class="duid-search" id="duidSearch" placeholder="Station or DUID..." aria-label="Search units by station or DUID">
           <div class="duid-list" id="duidList"></div>
         </div>
       </div>
@@ -650,7 +688,7 @@
   <!-- The newest interval, whatever the date range (renderNow). -->
   <section class="hero" id="hero" aria-label="The grid right now">
     <div>
-      <div class="hero-eyebrow"><span id="heroWhen">Right now</span><span id="heroAsOf"></span></div>
+      <div class="hero-eyebrow"><span id="heroWhen">Latest</span><span id="heroAsOf"></span></div>
       <div class="hero-figure skeleton" id="heroFigure"><span id="heroValue">--</span><small id="heroUnit"></small></div>
       <div class="hero-caption" id="heroCaption">&nbsp;</div>
       <div class="hero-sub" id="heroSub"></div>
@@ -668,7 +706,7 @@
     <div class="kpi-card"><div class="kpi-label">Average price</div><div class="kpi-value skeleton" id="kpiPrice">--</div><div class="kpi-sub">$/MWh across regions</div><div class="kpi-sub kpi-delta" id="kpiPriceDelta"></div><svg class="kpi-spark" id="kpiPriceSpark" aria-hidden="true"></svg></div>
     <div class="kpi-card"><div class="kpi-label">Renewables</div><div class="kpi-value skeleton" id="kpiRE">--</div><div class="kpi-sub" id="kpiRESub">share of generation</div><div class="kpi-sub kpi-delta" id="kpiREDelta"></div><svg class="kpi-spark" id="kpiRESpark" aria-hidden="true"></svg></div>
     <div class="kpi-card"><div class="kpi-label">Emissions</div><div class="kpi-value skeleton" id="kpiCO2">--</div><div class="kpi-sub" id="kpiCO2Sub">t CO2-e per MWh</div><div class="kpi-sub kpi-delta" id="kpiCO2Delta"></div><svg class="kpi-spark" id="kpiCO2Spark" aria-hidden="true"></svg></div>
-    <div class="kpi-card"><div class="kpi-label">Active generators</div><div class="kpi-value skeleton" id="kpiGens">--</div><div class="kpi-sub">DUIDs reporting</div></div>
+    <div class="kpi-card"><div class="kpi-label">Active generators</div><div class="kpi-value skeleton" id="kpiGens">--</div><div class="kpi-sub">units reporting</div></div>
     <div class="kpi-card"><div class="kpi-label">Top fuel source</div><div class="kpi-value skeleton" id="kpiTopFuel">--</div><div class="kpi-sub" id="kpiTopFuelSub">by generation</div></div>
   </div>
 
@@ -738,9 +776,9 @@
         (ROOFTOP_QLD1 and so on: not in the map or the unit count). It is not metered: AEMO
         estimates it every half hour, and the 5-minute values are a straight line between two
         estimates. An interval is shown once both the units and rooftop have it, so the newest
-        one is 30 to 60 minutes old. Deselect
-        "Rooftop solar" in the fuel filter for the utility-scale picture. Renewables = solar, wind, hydro and bioenergy; batteries
-        ("Grid") are storage and count on neither side. Capture price = generation-weighted price the
+        one is 30 to 60 minutes old when it is loaded. Renewables = solar, wind, hydro and bioenergy;
+        batteries are storage and count on neither side. Power taken from the grid (batteries
+        charging, the pumps of pumped hydro) is below the axis and is not generation. Capture price = generation-weighted price the
         fuel earned in its region (5-minute prices for ranges up to 7 days, daily averages beyond).
         Capacity factor = energy / (registered capacity &times; hours), over units that generated in
         the range. Net exports = AEMO's net interconnector flow out of each region. Beyond 7 days
@@ -849,6 +887,7 @@
       <!-- On the Pivot page: Show SQL swaps the pivot for its SQL in a box (then reads Show visual);
            Download CSV writes the pivot's rows, or the box's. -->
       <div class="explore-actions" id="exploreActions" hidden>
+        <span class="tool-info" id="exploreNote" role="status" style="padding:0"></span>
         <button class="btn-tool" id="exploreSqlToggle" type="button">Show SQL</button>
         <button class="btn-tool primary" id="exploreDownload" type="button">Download CSV</button>
       </div>
@@ -908,7 +947,8 @@
     import { largestBy, smallestBy, orderBy, cycle, pick, hashIndex, clampIndex, axisClip, percentiles, daysApart, dayCount,
       shiftDate, formatTime, dayAhead, playStep, playDelay, renderCost, round1, round2, kLabel, mwhAxis, fmtGwh, fmtMwh,
       fmtTonnes, fmtMwAbs, pinSide, easeTo, progress, tipPlace, legendColumns, calendarLayout, bandSeries, barPercent,
-      bubbleSize, arrowWidth, arrowLabelled, dotSize, unitSize, sparkline, nightBands, moreOf, writeCsv, stackValue, axisAt, axisTooltip, elapsed, cellText } from "./frontend/draw.js";
+      bubbleSize, arrowWidth, arrowLabelled, dotSize, unitSize, sparkline, nightBands, moreOf, writeCsv, stackValue, axisAt, axisTooltip, elapsed, cellText,
+      minutesOld, isLate, ageText, barLabelSize, later } from "./frontend/draw.js";
 
     // =========================================================================
     // 1. QUERIES: what each chart asks the model is frontend/queries.js (createQueries,
@@ -980,6 +1020,12 @@
     // A unit the model gives no fuel.
     const UNKNOWN = 'Unknown';
     const fuelName = fuel => fuel ?? UNKNOWN;
+    // How a fuel (or its charging series) is written on the page: AEMO's list calls a battery's
+    // fuel "Grid". Display only, like the regions' names: filters and series keep the model's.
+    const fuelLabel = name => name.replace(/^Grid(?=$| \()/, 'Battery');
+    // A horizontal bar chart's names: every bar has one, however short the chart is.
+    const barAxis = (id, names) => ({ type: 'category', data: names,
+      axisLabel: { interval: 0, fontSize: barLabelSize(document.getElementById(id).clientHeight, names.length) } });
     // Every colour of the data is a pair: [on the dark card, on the light card].
     const themed = pair => pair[isLight() ? 1 : 0];
     // Series with no colour of their own (the units of a drilled fuel, an unknown fuel).
@@ -1079,7 +1125,7 @@
         tag.addEventListener("click", () => { onRemove(); renderAll(); });
         el.append(tag);
       };
-      if (crossFilter.fuel) addTag(crossFilter.fuel, () => { crossFilter.fuel = null; }, !!document.getElementById("fuelFilter").value);
+      if (crossFilter.fuel) addTag(fuelLabel(crossFilter.fuel), () => { crossFilter.fuel = null; }, !!document.getElementById("fuelFilter").value);
       if (crossFilter.region) addTag(regionName(crossFilter.region), () => { crossFilter.region = null; }, !!document.getElementById("regionFilter").value);
       for (const duid of crossFilter.duids) {
         addTag(duid, () => { crossFilter.duids = crossFilter.duids.filter(d => d !== duid); updateDuidTrigger(); });
@@ -1387,7 +1433,7 @@
       document.getElementById('drillLevelWrap').hidden = !stationsAvailable;
       const byStation = stationsAvailable && document.getElementById('drillLevel').value === 'station';
       document.getElementById("title-generation").textContent = drillFuel
-        ? `${drillFuel} by ${byStation ? 'station' : 'DUID'} (${unit})`
+        ? `${fuelLabel(drillFuel)} by ${byStation ? 'station' : 'DUID'} (${unit})`
         : `Generation by Fuel Type (${unit})`;
 
       const seriesBy = drillFuel ? (byStation ? 'station' : 'duid') : 'fuel';
@@ -1520,13 +1566,13 @@
           const d = params.find(p => p.seriesName === DEMAND && p.value != null);
           if (!p && !d) return '';
           const hint = p && isOther(p.seriesName) ? `<div style="color:${cssVar('--muted')};margin-top:2px">${outputs.slice(shown.length).length} series, click to show ${DRILL_STEP} more</div>` : '';
-          const line = q => `${q.marker} ${escapeHtml(q.seriesName)}: ${Math.round(q.value).toLocaleString()} ${unit}`;
+          const line = q => `${q.marker} ${escapeHtml(fuelLabel(q.seriesName))}: ${Math.round(q.value).toLocaleString()} ${unit}`;
           return `<div style="color:${cssVar('--muted')};margin-bottom:2px">${params[0].axisValueLabel}</div>`
             + (p ? `<div style="font-weight:600">${line(p)}</div>${hint}` : '')
             + (d ? `<div style="margin-top:2px">${line(d)}</div>` : '');
         }},
         // Click a legend entry to hide/show that series; click the chart area to drill.
-        legend: { type: 'scroll', top: 0, data: [
+        legend: { type: 'scroll', top: 0, formatter: fuelLabel, data: [
           ...seriesNames.map((name, i) => ({ name, itemStyle: { color: colorOf(name, i) } })),
           ...(hasDemand ? [{ name: DEMAND, icon: 'path://M0,4h4v2h-4zM6,4h4v2h-4z', itemStyle: { color: cssVar('--text') } }] : []),
         ] },
@@ -1593,7 +1639,7 @@
       if (avg == null) setKpi('kpiGen', '--'); else setKpiNumber('kpiGen', avg, v => Math.round(v).toLocaleString(), 'Average MW');
       setSpark('kpiGenSpark', xKeys.map(k => stackAt.get(k)?.output ?? null));
       const top = averages.find(r => r.avg > 0);
-      if (top) setKpi('kpiTopFuel', named(top.series), `${Math.round(top.avg).toLocaleString()} MW avg`);
+      if (top) setKpi('kpiTopFuel', fuelLabel(named(top.series)), `${Math.round(top.avg).toLocaleString()} MW avg`);
     }
 
     // --- Right now: the newest interval, whatever the date range ---
@@ -1625,8 +1671,9 @@
       const other = small.length ? (await heroQuery(queries.nowOf(now, region, small)))[0]?.mw ?? null : null;
       if (seq !== _renderSeq) return;
       _heroNow = {
-        when: 'Right now',
-        asOf: now?.date ? `as of ${formatDate(now.date).replace(/ \d{4}$/, '')}, ${formatTime(now.time)} AEST` : '',
+        when: 'Latest',
+        // Its age; the time itself is in the header's status.
+        get asOf() { return now?.date ? ageText(minutesOld(now.date, now.time)) : ''; },
         unit: 'MW', mix, total: all.mw ?? null, charging: all.charging ?? null, other, small,
         share: share[0]?.share ?? null,
         regions: prices,
@@ -1684,7 +1731,7 @@
       const small = new Set(state.small ?? (layout ? [...layout.other] : []));
       const own = fuels.filter(r => !small.has(r.fuel));
       const rest = fuels.filter(r => small.has(r.fuel));
-      const label = fuel => fuel === 'Grid' ? 'Battery' : fuel;
+      const label = fuelLabel;
       const share = v => v == null ? '' : `${v.toFixed(v >= 10 ? 0 : 1)}%`;
       const picked = activeFuel();
       const byFuel = new Map(own.map(r => [r.fuel, r]));
@@ -2025,6 +2072,7 @@
           b.tabIndex = on ? 0 : -1;
         }
         for (const page of document.querySelectorAll('.charts[data-page]')) page.hidden = page.dataset.page !== btn.dataset.page;
+        syncUrl();
         if (_ready) guarded(renderInsights(_renderSeq));
       });
     }
@@ -2051,8 +2099,9 @@
     // Rough load centres, where the arrows start and end.
     const REGION_ANCHORS = { QLD1: [151.6, -26.6], NSW1: [149.6, -32.9], VIC1: [144.6, -37.4], SA1: [138.7, -33.6], TAS1: [146.8, -42.0] };
     // GeoJSON states coloured by their region's price: a region's state is dim_region's, and
-    // the ACT is drawn inside New South Wales, so it takes NSW1's (WA and NT aren't in the NEM).
-    const MAP_ALIASES = { 'Australian Capital Territory': 'New South Wales' };
+    // the ACT and Jervis Bay are drawn inside New South Wales, so they take NSW1's (WA and NT
+    // aren't in the NEM).
+    const MAP_ALIASES = { 'Australian Capital Territory': 'New South Wales', 'Jervis Bay Territory': 'New South Wales' };
     const stateRegions = () => MARKET_REGIONS.filter(code => REGION_NAMES[code]).map(code => [REGION_NAMES[code], code])
       .flatMap(([state, code]) => [[state, code], ...Object.entries(MAP_ALIASES).filter(([, of]) => of === state).map(([alias]) => [alias, code])]);
     const stateRegion = name => stateRegions().find(([state]) => state === name)?.[1];
@@ -2167,7 +2216,7 @@
           ` ${swatch(OUT_COLOR, 'dashed &#10005; = no flow')}</div>` +
         `<div><b>Dots</b> ${swatch(cssVar('--export'), 'net exporter')} ${swatch(cssVar('--import'), 'net importer')}</div>` +
         `<div><b>Bubbles</b> generators, sized by output; ring = charging ` +
-          GEN_LEGEND.map(f => swatch(fuelColor(f), f === 'Grid' ? 'Battery' : f)).join(' ') + '</div>' +
+          GEN_LEGEND.map(f => swatch(fuelColor(f), fuelLabel(f))).join(' ') + '</div>' +
         `<div><b>Shading</b> spot price ($/MWh) ` + PRICE_BANDS.map(b => swatch(b.color, b.label)).join(' ') + '</div>';
       icState.ids = Object.keys(INTERCONNECTORS).filter(id => shown.some(r => r.id === id));
 
@@ -2293,10 +2342,10 @@
           if (p.seriesType === 'lines' && p.data.dead) return `<b>${p.data.name}</b><br>no flow`;
           if (p.seriesType === 'lines') return `<b>${p.data.name}</b> ${p.data.dir}<br>${p.data.value.toLocaleString()} MW &middot; ${Math.round(p.data.util)}% of limit`;
           if (p.seriesType === 'effectScatter') return `<b>${escapeHtml(regionName(p.name))}</b><br>${p.value[2] >= 0 ? 'exporting' : 'importing'} ${fmtMwAbs(p.value[2])} MW`;
-          if (p.seriesType === 'scatter') return `<b>${escapeHtml(p.name)}</b><br>${escapeHtml(p.data.fuel)} &middot; ${fmtMwAbs(p.value[2])} MW${p.value[2] < 0 ? ' charging' : ''}`;
+          if (p.seriesType === 'scatter') return `<b>${escapeHtml(p.name)}</b><br>${escapeHtml(fuelLabel(p.data.fuel))} &middot; ${fmtMwAbs(p.value[2])} MW${p.value[2] < 0 ? ' charging' : ''}`;
           return '';
         } },
-        geo: { map: 'australia', nameProperty: 'STATE_NAME', roam: true, ...geoView('chart-flowmap', [145.4, -31.8], 1.85),
+        geo: { map: 'australia', roam: true, ...geoView('chart-flowmap', [145.4, -31.8], 1.85),
           // Land clearly lighter than the card, borders visible; WA and NT (not in the NEM) stay neutral.
           itemStyle: { areaColor: land, borderColor: cssVar('--map-border'), borderWidth: 1 },
           emphasis: { disabled: true },
@@ -2470,7 +2519,7 @@
         grid: plot({ legend: true }),
         xAxis: { type: 'category', data: times, boundaryGap: false, axisLabel: { hideOverlap: true } },
         yAxis: { type: 'value', axisLabel: { formatter: v => kLabel(v) } },
-        series: fuels.map(f => ({ name: f, type: 'line', stack: 'total', symbol: 'none', lineStyle: { width: 1, color: cssVar('--card') },
+        series: fuels.map(f => ({ name: fuelLabel(f), type: 'line', stack: 'total', symbol: 'none', lineStyle: { width: 1, color: cssVar('--card') },
           areaStyle: { opacity: 0.92 }, itemStyle: { color: fuelColor(f) },
           data: times.map(t => stackValue(lookup.get(`${f}|${t}`))) })),
       }, true);
@@ -2489,7 +2538,7 @@
         tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' }, valueFormatter: v => `$${v.toFixed(1)}` },
         grid: { ...plot(), top: 24 },
         xAxis: { type: 'value', axisLabel: { formatter: '${value}' } },
-        yAxis: { type: 'category', data: shown.map(r => r.fuel) },
+        yAxis: barAxis('chart-capture', shown.map(r => fuelLabel(r.fuel))),
         series: [{ type: 'bar', name: 'Capture price', barMaxWidth: 18, itemStyle: { borderRadius: [0, 4, 4, 0] },
           data: shown.map(r => ({ value: round1(r.capture), itemStyle: { color: fuelColor(r.fuel) } })),
           markLine: avg[0]?.avg == null ? undefined : { symbol: 'none', label: { formatter: 'avg price ${c}', position: 'end', fontSize: 11, color: cssVar('--muted') },
@@ -2509,7 +2558,7 @@
           formatter: ps => `${escapeHtml(ps[0].name)}<br><b>${ps[0].value.toFixed(1)}%</b> negative<br>lowest $${rows[ps[0].dataIndex].lowest.toFixed(0)}` },
         grid: plot(),
         xAxis: { type: 'value', axisLabel: { formatter: '{value}%' } },
-        yAxis: { type: 'category', data: rows.map(r => regionName(r.region)) },
+        yAxis: barAxis('chart-neg', rows.map(r => regionName(r.region))),
         // The colour of the "< $0" price band.
         series: [{ type: 'bar', barMaxWidth: 18, itemStyle: { color: PRICE_BANDS[0].color, borderRadius: [0, 4, 4, 0] },
           data: rows.map(r => round1(r.pct)) }],
@@ -2562,7 +2611,7 @@
           formatter: ps => `${escapeHtml(ps[0].name)}<br><b>${ps[0].value.toFixed(1)}%</b> of ${Math.round(byFuel[ps[0].dataIndex].cap).toLocaleString()} MW registered` },
         grid: plot(),
         xAxis: pctAxis,
-        yAxis: { type: 'category', data: byFuel.map(r => r.fuel) },
+        yAxis: barAxis('chart-cf', byFuel.map(r => fuelLabel(r.fuel))),
         series: [{ type: 'bar', barMaxWidth: 18, itemStyle: { borderRadius: [0, 4, 4, 0] },
           data: byFuel.map(r => ({ value: round1(r.cf), itemStyle: { color: fuelColor(r.fuel) } })) }],
       }, true);
@@ -2570,10 +2619,10 @@
       else getChart('chart-cfunits').setOption({
         tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' },
           formatter: ps => { const r = topAsc[ps[0].dataIndex];
-            return `${escapeHtml(r.DUID)} &middot; ${escapeHtml(r.station ?? '')}<br>${escapeHtml(r.fuel)}, ${Math.round(r.cap)} MW<br><b>${r.cf.toFixed(1)}%</b>`; } },
+            return `${escapeHtml(r.DUID)} &middot; ${escapeHtml(r.station ?? '')}<br>${escapeHtml(fuelLabel(r.fuel))}, ${Math.round(r.cap)} MW<br><b>${r.cf.toFixed(1)}%</b>`; } },
         grid: plot(),
         xAxis: pctAxis,
-        yAxis: { type: 'category', data: topAsc.map(r => r.DUID), axisLabel: { fontSize: 11 } },
+        yAxis: barAxis('chart-cfunits', topAsc.map(r => r.DUID)),
         series: [{ type: 'bar', barMaxWidth: 14, itemStyle: { borderRadius: [0, 4, 4, 0] },
           data: topAsc.map(r => ({ value: round1(r.cf), itemStyle: { color: fuelColor(r.fuel) } })) }],
       }, true);
@@ -2662,7 +2711,7 @@
             return `${escapeHtml(r.DUID)} &middot; ${escapeHtml(r.station ?? '')}<br>${escapeHtml(r.fuel)}<br><b>${fmtMwh(r.cur)}</b> curtailed, ${r.rate == null ? '--' : `${r.rate.toFixed(1)}%`} of what it could have made`; } },
         grid: plot(),
         xAxis: { type: 'value', axisLabel: { formatter: mwhAxis } },
-        yAxis: { type: 'category', data: asc.map(r => r.DUID), axisLabel: { fontSize: 11 } },
+        yAxis: barAxis('chart-curtailunits', asc.map(r => r.DUID)),
         series: [{ type: 'bar', barMaxWidth: 14, itemStyle: { borderRadius: [0, 4, 4, 0] },
           data: asc.map(r => ({ value: Math.round(r.cur), itemStyle: { color: fuelColor(r.fuel) } })) }],
       }, true);
@@ -2737,7 +2786,7 @@
         tooltip: { formatter: p => {
           const share = p.data.share == null ? '' : ` &middot; ${p.data.share.toFixed(1)}% of the energy shown`;
           const path = p.treePathInfo.slice(1).map(n => escapeHtml(n.name)).join(' &middot; ');
-          return `<b>${path}</b>${p.data.fuel ? `<br>${escapeHtml(p.data.fuel)}` : ''}<br>${fmtGwh(p.value)}${share}`;
+          return `<b>${path}</b>${p.data.fuel ? `<br>${escapeHtml(fuelLabel(p.data.fuel))}` : ''}<br>${fmtGwh(p.value)}${share}`;
         } },
         series: [{ type: 'treemap', name: 'All owners', roam: false, nodeClick: 'zoomToNode',
           left: 0, right: 0, top: 0, bottom: 22,
@@ -2865,7 +2914,8 @@
     async function registerAustraliaMap() {
       if (australiaMapRegistered) return true;
       try {
-        const resp = await fetch('https://raw.githubusercontent.com/rowanhogan/australian-states/master/states.geojson');
+        // Natural Earth's 1:50m states (public domain), Australia's alone, to 0.01 degree.
+        const resp = await fetch('./frontend/australia.json');
         if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
         echarts.registerMap('australia', await resp.json());
         australiaMapRegistered = true;
@@ -2891,7 +2941,7 @@
       const largest = largestBy(data, d => d.mw)?.mw ?? 1;
 
       const series = fuels.map(fuel => ({
-        name: fuel,
+        name: fuelLabel(fuel),
         type: 'scatter',
         coordinateSystem: 'geo',
         data: data.filter(d => d.fuel === fuel).map(d => ({
@@ -2953,11 +3003,12 @@
       const regionVal = document.getElementById("regionFilter").value;
       const fuelVal = document.getElementById("fuelFilter").value;
       const filtered = allDuids.filter(d =>
-        d.DUID.toLowerCase().includes(lc) &&
+        (d.DUID.toLowerCase().includes(lc) || d.station?.toLowerCase().includes(lc)) &&
         (!regionVal || d.Region === regionVal) &&
         (!fuelVal || d.fuel === fuelVal)
       );
-      for (const d of filtered.slice(0, 150)) {
+      const LISTED = 150;
+      for (const d of filtered.slice(0, LISTED)) {
         const label = document.createElement('label');
         const cb = document.createElement('input');
         cb.type = 'checkbox';
@@ -2968,14 +3019,17 @@
           updateDuidTrigger();
           renderAll();
         });
-        label.append(cb, ` ${d.DUID} (${regionName(d.Region)}, ${d.fuel})`);
+        label.append(cb, ` ${d.DUID} (${d.station ? `${d.station}, ` : ''}${regionName(d.Region)}, ${fuelLabel(d.fuel)})`);
         list.append(label);
       }
+      const note = !filtered.length ? 'No unit matches' : filtered.length > LISTED
+        ? `The first ${LISTED} of ${filtered.length}: type a station or a DUID to narrow them` : '';
+      if (note) list.append(Object.assign(document.createElement('div'), { className: 'duid-note', textContent: note }));
     }
 
     function updateDuidTrigger() {
       const btn = document.getElementById('duidTrigger');
-      btn.textContent = crossFilter.duids.length ? `${crossFilter.duids.length} selected` : 'All DUIDs';
+      btn.textContent = crossFilter.duids.length ? `${crossFilter.duids.length} selected` : 'All Units';
     }
 
     // Open/close a dropdown panel, keeping its trigger's aria-expanded in step.
@@ -3035,6 +3089,7 @@
           document.getElementById(`view-${t}`).style.display = tab === t ? '' : 'none';
         }
         if (tab !== 'flows') icStop();
+        syncUrl();
         if (tab === 'logs') renderLogs();
         if (tab === 'explore' && explorePage() === 'model') renderModel();
         if (_ready) {
@@ -3069,8 +3124,10 @@
         document.getElementById('explore-model').hidden = page !== 'model';
         document.getElementById('explore-pivot').hidden = page !== 'pivot';
         document.getElementById('exploreActions').hidden = page !== 'pivot';
+        exploreNote();
         if (page === 'model') renderModel();
         if (page === 'pivot') openExplorer();
+        syncUrl();
       });
     }
 
@@ -3130,15 +3187,26 @@
       document.getElementById('exploreTable').innerHTML = '';
       document.getElementById('exploreInfo').textContent = '';
     }
-    function fillSql() {
+    // What the pivot page has to say (nothing on the shelves, an export): beside its buttons,
+    // not in the header, where the data's cutoff is.
+    function exploreNote(text = '') { document.getElementById('exploreNote').textContent = text; }
+    // An empty pivot has no SQL: the box then starts from the first measure of the model that a
+    // fact holds, the shape of a SELECT over it.
+    async function starterSql() {
+      const { tables, relationships } = await loadModel();
+      const dims = new Set(relationships.map(r => r.toTable));
+      const measure = tables.filter(t => !dims.has(t.name)).flatMap(t => t.measures ?? []).find(m => !m.isHidden);
+      return measure ? `SELECT AGG("${measure.name}") AS "${measure.name}"\nFROM model` : '';
+    }
+    async function fillSql() {
       showSqlPlan(null);
       sqlFrom = explorer?.query() ?? null;
-      sqlBox().value = sqlFrom?.sql ?? '';
       clearSqlResults();
+      sqlBox().value = sqlFrom?.sql ?? await starterSql();
     }
     function openSql() {
-      if (!explorer?.query()) { setStatus('Put a field on the shelves first', 'error'); return; }
       sqlMode = true;
+      exploreNote();
       fillSql();
       document.getElementById('explore-pivot').hidden = true;
       document.getElementById('explore-sql').hidden = false;
@@ -3176,7 +3244,6 @@
 
       try {
         await ensureExploreData(data.analyze(base).sql, sqlWhere(base));
-        setStatus("Running...", "loading");
         // The box's SQL runs as written, through the page's cache: the pivot's SQL, unedited,
         // is the query the pivot ran, so its rows come back at once. The table shows the first
         // SHOWN rows; the count is the result's.
@@ -3204,7 +3271,7 @@
       } catch (e) {
         clearInterval(ticker);
         info.textContent = e.message?.includes('Out of Memory') ? 'Out of memory: add a filter.' : 'Error: ' + e.message;
-        setStatus("Query error", "error");
+        setConnected();
         console.error('[Explore SQL]', e);
       } finally {
         clearInterval(ticker);
@@ -3268,7 +3335,7 @@
         info.textContent = 'Query plan';
       } catch (e) {
         info.textContent = 'Error: ' + e.message;
-        setStatus("Query error", "error");
+        setConnected();
         console.error('[Explore plan]', e);
       }
     }
@@ -3276,20 +3343,22 @@
     async function exploreDownload() {
       const x = sqlMode ? null : explorer?.query({ cap: 0 });
       const base = sqlMode ? getSql() : x?.sql;
-      if (!base) { setStatus(sqlMode ? 'Enter a SQL query' : 'Put a field on the shelves first', 'error'); return; }
+      if (!base) { exploreNote(sqlMode ? 'Enter a SQL query' : 'Put a field on the shelves first'); return; }
       const btn = document.getElementById('exploreDownload');
       btn.disabled = true;
       btn.textContent = 'Exporting...';
       try {
         const { sql } = data.analyze(base);
         await ensureExploreData(sql, sqlMode ? sqlWhere(base) : x.where);
-        setStatus("Exporting CSV...", "loading");
+        exploreNote('Exporting CSV...');
         // Cast as the box's results are, so the file holds what they show (a DECIMAL would
         // otherwise be written without its decimal point).
         const n = await downloadCSVDirect(`SELECT COLUMNS(*)::VARCHAR FROM (\n${sql}\n) LIMIT 1000000`, 'explore.csv');
-        setStatus(`Exported ${n.toLocaleString()} rows${n >= 1000000 ? ' (capped: add a filter for all of them)' : ''}`, "connected");
+        setConnected();
+        exploreNote(`Exported ${n.toLocaleString()} rows${n >= 1000000 ? ' (capped: add a filter for all of them)' : ''}`);
       } catch (e) {
-        setStatus(e.message?.includes('Out of Memory') ? 'Export failed: out of memory, add a filter' : "CSV export error: " + e.message, "error");
+        setConnected();
+        exploreNote(e.message?.includes('Out of Memory') ? 'Export failed: out of memory, add a filter' : "CSV export error: " + e.message);
         console.error('[Explore CSV]', e);
       } finally {
         btn.disabled = false;
@@ -3312,7 +3381,7 @@
       const regionSelect = document.getElementById("regionFilter");
       for (const r of regions) regionSelect.add(new Option(regionName(r.Region), r.Region));
       const fuelSelect = document.getElementById("fuelFilter");
-      for (const r of fuels) fuelSelect.add(new Option(r.fuel, r.fuel));
+      for (const { fuel } of orderBy(fuels, r => fuelLabel(r.fuel))) fuelSelect.add(new Option(fuelLabel(fuel), fuel));
       allDuids = (await runQuery(queries.allDuids)).map(d => ({ ...d, fuel: fuelName(d.fuel) }));
 
       // Set date range defaults: last 3 days up to max date in data
@@ -3330,16 +3399,24 @@
       syncPresets();
     }
 
+    // The lists hold every unit AEMO registered (Western Australia's too, another market) until
+    // the daily tables are attached; then the units with data, and their fuels. What is picked
+    // stays listed.
+    async function trimFilters() {
+      const rows = await runQuery(queries.unitsWithData, data.query, { keep: true, later: true });
+      if (!rows.length) return;
+      const held = new Set(rows.map(r => r.DUID));
+      allDuids = allDuids.filter(d => held.has(d.DUID) || crossFilter.duids.includes(d.DUID));
+      const fuels = new Set(allDuids.map(d => d.fuel)), select = document.getElementById('fuelFilter');
+      for (const o of [...select.options]) if (o.value && !o.selected && !fuels.has(o.value)) o.remove();
+      if (document.getElementById('duidPanel').classList.contains('open')) renderDuidList(document.getElementById('duidSearch').value);
+    }
+
     // --- Filter change listeners ---
+    // Another range keeps what is picked: the same region, fuel or units over other days.
     for (const id of ["dateFrom", "dateTo"]) {
       document.getElementById(id).addEventListener("change", () => {
-        crossFilter.fuel = null;
-        crossFilter.region = null;
-        crossFilter.hover = { region: null, fuel: null };
-        crossFilter.duids = [];
-        updateDuidTrigger();
         clearSqlResults();
-
         renderAll();
       });
     }
@@ -3388,10 +3465,111 @@
     // The status reads the data's cutoff; what the last render cost is its tooltip (and the Logs tab).
     function setConnected(cost) {
       setStatus(window._cutoffCached ? `Data to ${window._cutoffCached}` : "Connected", "connected");
-      if (cost) document.getElementById('status').title = `Last render: ${cost}`;
+      if (cost) _lastCost = cost;
+      showAge();
     }
+    // The data's age: in the status's tooltip, and an amber dot (with the age beside the time)
+    // once it is older than the hourly runs explain.
+    let _lastCost = '', _newest = null;
+    function showAge() {
+      const el = document.getElementById('status');
+      const minutes = _newest && minutesOld(_newest.date, _newest.time), late = minutes != null && isLate(minutes);
+      if (el.classList.contains('connected')) {
+        el.classList.toggle('late', late);
+        if (late) document.getElementById('statusText').textContent = `Data to ${window._cutoffCached}, ${ageText(minutes)}`;
+      }
+      el.title = [minutes == null ? '' : `Newest interval: ${ageText(minutes)}${late ? ' (late: a new one is expected every hour)' : ''}`,
+        _lastCost && `Last render: ${_lastCost}`].filter(Boolean).join('\n');
+      if (_heroNow && !_scrub.key) document.getElementById('heroAsOf').textContent = _heroNow.asOf;
+    }
+    // Whether the host has published newer data (its data source says, if it can): asked every
+    // few minutes while the page is in view, and offered, never loaded over what is on screen.
+    const LOOK_MS = 300000;
+    let nextLook = later(LOOK_MS);
+    async function lookForNewer() {
+      const button = document.getElementById('newerData');
+      if (!data.hasNewer || !button.hidden || document.hidden || Date.now() < nextLook) return;
+      nextLook = later(LOOK_MS);
+      button.hidden = !await data.hasNewer().catch(() => false);
+    }
+    setInterval(() => { showAge(); lookForNewer(); }, 60000);
+    document.addEventListener('visibilitychange', () => { showAge(); lookForNewer(); });
+    document.getElementById('newerData').addEventListener('click', () => location.reload());
+
+    // --- The address: the tab, the filters and the range, so a view can be linked, reloaded
+    // and gone back to. Only what differs from the page as it opens is in it, and a preset is
+    // kept as one: "the last 7 days" stays the last 7 days. What it does not know (the Iceberg
+    // app's `engines`) is left alone.
+    const DEFAULT_PRESET = '3';
+    const openTab = () => document.querySelector('.tab-btn.active').dataset.tab;
+    function urlState() {
+      const { from, to } = getDateRange(), preset = presetButtons.find(b => b.classList.contains('active'))?.dataset.preset;
+      const tab = openTab();
+      return {
+        tab: tab === 'dashboard' ? null : tab,
+        page: tab === 'insights' ? insightsPage() : tab === 'explore' ? explorePage() : null,
+        region: document.getElementById('regionFilter').value || crossFilter.region,
+        fuel: document.getElementById('fuelFilter').value || crossFilter.fuel,
+        units: crossFilter.duids.join(',') || null,
+        range: preset === DEFAULT_PRESET ? null : preset ?? null,
+        from: preset ? null : from, to: preset ? null : to,
+      };
+    }
+    function syncUrl(replace = false) {
+      if (!_ready) return;   // the filters are not what the address says yet
+      syncPresets();
+      const params = new URLSearchParams(location.search);
+      for (const [k, v] of Object.entries(urlState())) if (v) params.set(k, v); else params.delete(k);
+      const search = params.toString();
+      if (search === new URLSearchParams(location.search).toString()) return;
+      history[replace ? 'replaceState' : 'pushState'](null, '', `${location.pathname}${search ? `?${search}` : ''}${location.hash}`);
+    }
+    // The filters and the range from the address; a value the data does not have is ignored.
+    function readFilters() {
+      const params = new URLSearchParams(location.search);
+      const pickOption = (id, value) => {
+        const select = document.getElementById(id);
+        select.value = value && [...select.options].some(o => o.value === value) ? value : '';
+      };
+      pickOption('regionFilter', params.get('region'));
+      pickOption('fuelFilter', params.get('fuel'));
+      crossFilter.region = null;
+      crossFilter.fuel = null;
+      crossFilter.hover = { region: null, fuel: null };
+      const known = new Set(allDuids.map(d => d.DUID));
+      crossFilter.duids = (params.get('units') ?? '').split(',').filter(d => known.has(d));
+      updateDuidTrigger();
+      const from = document.getElementById('dateFrom'), to = document.getElementById('dateTo');
+      const held = d => /^\d{4}-\d{2}-\d{2}$/.test(d ?? '') && d >= from.min && d <= to.max;
+      if (held(params.get('from')) && held(params.get('to'))) {
+        from.value = params.get('from');
+        to.value = params.get('to');
+      } else {
+        const asked = params.get('range');
+        from.value = presetFrom(presetButtons.some(b => b.dataset.preset === asked) ? asked : DEFAULT_PRESET);
+        to.value = to.max;
+      }
+      syncPresets();
+    }
+    // The tab and its page. Clicked as a user would: what a tab does when it opens is its own.
+    function readTab() {
+      const params = new URLSearchParams(location.search), page = params.get('page'), tab = params.get('tab') ?? 'dashboard';
+      const press = b => { if (b && !b.classList.contains('active')) b.click(); };
+      press(tabs.find(b => b.dataset.tab === tab && b.isConnected));
+      if (tab === 'insights') press(subtabs.find(b => b.dataset.page === (page ?? 'renewables')));
+      if (tab === 'explore') press(exploreTabs.find(b => b.dataset.apage === (page ?? 'model')));
+    }
+    window.addEventListener('popstate', () => {
+      if (!_ready) return;
+      // Not while they are half read: a tab's click would write the address it is reading.
+      _ready = false;
+      try { readFilters(); readTab(); } finally { _ready = true; }
+      renderAll();
+    });
+
     async function renderAll() {
       if (!_ready) return;
+      syncUrl();
       const seq = ++_renderSeq;
       const started = performance.now(), ranBefore = _queriesRun;
       // The charts are dimmed while a render runs, on every tab.
@@ -3422,7 +3600,7 @@
           visible('view-insights') ? renderInsights(seq) : null,
           visible('view-history') ? renderHistory(seq) : null,
           visible('view-flows') ? renderFlows(seq) : null,
-          runQuery(queries.generatorCount()).then(r => { if (seq === _renderSeq && r.length) setKpiNumber('kpiGens', r[0].cnt, v => Math.round(v).toLocaleString()); })
+          runQuery(queries.generatorCount()).then(r => { if (seq === _renderSeq && r.length) setKpiNumber('kpiGens', r[0].cnt ?? 0, v => Math.round(v).toLocaleString()); })
         ]);
         if (seq !== _renderSeq) return;
         dim(false);
@@ -3432,6 +3610,7 @@
           if (newest?.date) {
             // Already AEST wall clock: format the date and the HHMM as they are. new Date()
             // would read them in the viewer's zone (wrong outside Brisbane).
+            _newest = newest;
             window._cutoffCached = `${formatDate(newest.date)} ${formatTime(newest.time)} AEST`;
           }
         }
@@ -3451,11 +3630,15 @@
     try {
       await initData();
       await populateFilters();
+      readFilters();
+      readTab();
       _ready = true;
+      syncUrl(true);
       await renderAll();
       // Attach the aggregates (agg) in the background, then refresh what reads them: a range
       // over 7 days whole; on an intraday view only the parts below, not its charts.
       loadDailyAggDatabase().then(() => {
+        trimFilters().catch(e => console.warn('[filters] not trimmed:', e));
         if (!isIntradayMode()) return renderAll();
         setConnected();   // clear "Downloading..."
         // The daily history is what a comparison with earlier days, and the History page, read.

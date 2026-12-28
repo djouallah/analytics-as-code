@@ -251,12 +251,13 @@ every pivot state (2026-10-28).
 Show SQL and Download CSV sit in the Pivot page's bar. **Show SQL replaces the whole pivot
 with the SQL box**, filled with the pivot's SELECT exactly as the pivot ran it (its `FETCH
 FIRST 5000 ROWS WITH TIES` included), for the user to edit, and then reads Show visual, which
-puts the pivot back (the edits go). In the box: Run runs the text as written, through the
+puts the pivot back (the edits go). With nothing on the shelves the box starts from a SELECT of
+the model's first fact measure (`starterSql`, 2026-12-28), so it still names nothing of its own. In the box: Run runs the text as written, through the
 page's cache (`runQuery`), so the pivot's SQL unedited is the pivot's query and its rows come
 back at once; the table shows the first 500 rows, the count is the result's. Show plan draws
 the plan in place of the results (it then reads Show results), Reset fills the box again.
-Download CSV writes the box's rows while it is open, the pivot's (all of them) otherwise. There is no SQL sub-tab and no example query: the box is only ever filled from the
-pivot. **Show plan has two tabs.** Profile, the default (`frontend/profile.js`, generic: it
+Download CSV writes the box's rows while it is open, the pivot's (all of them) otherwise. There is no SQL sub-tab. What the page has to say about
+an export or an empty pivot is beside its buttons (`exploreNote`), never in the header's status, which is the data's cutoff. **Show plan has two tabs.** Profile, the default (`frontend/profile.js`, generic: it
 reads DuckDB's profile and knows no model): `EXPLAIN (ANALYZE, FORMAT json)` with
 `profiling_mode = 'detailed'` asking for the phases too (planner, optimizer, physical planner;
 works on DuckDB 1.5 and 2.0 alike), which runs the query once more, outside the page's cache. It shows the
@@ -480,11 +481,26 @@ rather than round them:
   The eight fuels that carry the stack were checked pair by pair for colour-blind and normal
   vision; black coal (a neutral) and rooftop solar (a lighter solar) are off the checker's
   bands on purpose. A region keeps its colour on every chart.
-- The Dashboard tab leads with "Right now" (`renderNow`): the newest interval from
+- The Dashboard tab leads with "Latest" and its age (`renderNow`; "Right now" until 2026-12-28): the newest interval from
   `fct_summary` and `fct_region`, its renewable share the model's measure, following the
   region filter only. With the pointer on the generation or the price chart (the fuel
   view only) it shows that interval instead (`scrubHero`), from what those charts and the
   Renewables KPI already read: no query of its own.
+- **What the filters offer has data** (2026-12-28): the lists open with every unit of `dim_duid` and
+  are cut to `queries.unitsWithData` once the daily tables are attached (`trimFilters`). A fuel is
+  written by `fuelLabel` ("Grid" reads Battery) and filtered by the model's name. Changing the
+  dates keeps what is picked.
+- **The address is the view** (`syncUrl`, `readFilters`, `readTab`): `tab`, `page`, `region`, `fuel`,
+  `units`, and `range` (a preset, so it stays "the last 7 days") or `from`/`to`; only what differs
+  from the page as it opens, and other parameters (`engines`) are left alone. Hovers are not in it.
+- **The age of the data** (`showAge`): the status dot turns amber past 3.5 hours (`isLate` in
+  `draw.js`; up to about 2.5 is the normal lag). A data source may have `hasNewer()` (GitHub
+  Pages' compares the ETag of `mart_today.duckdb`): asked every 5 minutes while in view, it shows
+  a reload button and never reloads by itself.
+- The maps' outline is `front_end/shared/frontend/australia.json`: Natural Earth's 1:50m states
+  (public domain), served by the page itself.
+- On a phone (700 px and under) the generation chart comes before the KPI tiles, the filters are two
+  to a row, the regions a list.
 - **One screen per tab on a desktop**, no scrolling page. At 1100 px
   wide and 600 tall or more the page does not scroll: each tab is a flex/grid that fills the
   window under the header, and a chart takes its cell's height (`--h` is its height only where

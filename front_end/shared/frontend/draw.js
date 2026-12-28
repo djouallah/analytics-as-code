@@ -55,6 +55,16 @@ export const dayCount = (from, to) => daysApart(from, to) + 1;
 // as JSON, a blank as nothing.
 export const cellText = v => v == null ? '' : typeof v === 'object' ? JSON.stringify(v.toJSON?.() ?? v) : String(v);
 // The seconds since t0 (a performance.now()), written as "3.2 s": a running query's timer.
+// How old an interval is: its date and HHMM are NEM time (AEST, UTC+10 all year). In minutes,
+// as the page writes it, and whether that is late: the load and the import are hourly and
+// rooftop solar runs 30-60 minutes behind, so up to about two and a half hours is normal.
+export const minutesOld = (date, time, now = Date.now()) =>
+  Math.max(0, Math.round((now - Date.parse(`${date}T${formatTime(time)}:00+10:00`)) / 60000));
+export const later = ms => Date.now() + ms;
+export const isLate = minutes => minutes > 210;
+export const ageText = m => m < 60 ? `${m} min ago` : m < 2880 ? `${Math.floor(m / 60)} h${m % 60 && m < 600 ? ` ${m % 60} min` : ''} ago` : `${Math.floor(m / 1440)} days ago`;
+// A bar chart's label size: every bar is named, so a short chart gets smaller labels.
+export const barLabelSize = (height, bars) => Math.max(8, Math.min(12, Math.floor((height - 34) / Math.max(1, bars)) - 1));
 export const elapsed = t0 => `${((performance.now() - t0) / 1000).toFixed(1)} s`;
 // A date string moved by n days.
 export function shiftDate(date, n) {

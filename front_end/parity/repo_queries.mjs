@@ -24,6 +24,7 @@ export const pageQueries = (createQueries, state, run) => {
       regionNames: queries.regionNames,
       fuels: queries.fuels,
       allDuids: queries.allDuids,
+    unitsWithData: queries.unitsWithData,
       newestDate: queries.newestDate,
       oldestDate: queries.oldestDate,
       cutoff: queries.cutoff(),

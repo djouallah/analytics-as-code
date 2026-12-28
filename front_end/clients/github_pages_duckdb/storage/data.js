@@ -59,6 +59,8 @@ export function createDataSource({ onStatus = () => {}, timeZone = null } = {}) 
       console.log(`[OPFS] HEAD request failed (offline?), will use cache if available`);
     }
 
+    if (filename === NEWEST) _tag = remoteTag;
+
     // Try cached version: valid if tags match, or if offline and we have a cache
     const cacheValid = cachedTag && (cachedTag === remoteTag || !remoteTag);
     if (cacheValid) {
@@ -115,6 +117,21 @@ export function createDataSource({ onStatus = () => {}, timeZone = null } = {}) 
     console.log(`[OPFS] ${alias}: ${SOURCE_LABEL[res.source]} (${mode})`);
   }
 
+  // Whether the site has a newer file of the newest days than the one this page attached (or,
+  // when it could not ask then, than the first one it saw). The page asks now and then.
+  const NEWEST = 'mart_today.duckdb';
+  let _tag = null;
+  async function newestTag() {
+    const head = await fetch(_fileUrl(NEWEST), { method: 'HEAD', cache: 'no-store' });
+    return head.ok ? head.headers.get('etag') ?? head.headers.get('last-modified') : null;
+  }
+  async function hasNewer() {
+    const tag = await newestTag();
+    if (!tag) return false;
+    _tag ??= tag;
+    return tag !== _tag;
+  }
+
   let _db = null;
   // Where a data file is: the site's data/, unless the host says otherwise (the Fabric app
   // `duckdb` reads the same files from a lakehouse's Files/, with a SAS).
@@ -147,7 +164,7 @@ export function createDataSource({ onStatus = () => {}, timeZone = null } = {}) 
     _fileUrl = url ?? (file => `${baseUrl}/data/${file}`);
 
     onStatus("Loading today's data...");
-    await Promise.all([loadDb('mart_dim.duckdb', 'dim'), loadDb('mart_today.duckdb', 'today')]);
+    await Promise.all([loadDb('mart_dim.duckdb', 'dim'), loadDb(NEWEST, 'today')]);
     if (timeZone) await conn.query(`SET TimeZone = '${timeZone.replace(/'/g, "''")}';`);
     await conn.query("SET preserve_insertion_order = false;");
     return { db: _db };
@@ -210,7 +227,7 @@ export function createDataSource({ onStatus = () => {}, timeZone = null } = {}) 
   // starts when the page asks, so a query's wait is its time in the queue.
   const serial = serialQueue();
   return withViews({
-    init, attachAgg, ensureHistory,
+    init, attachAgg, ensureHistory, hasNewer,
     query: (sql, dax, options) => perf.query(sql, () => serial(() => conn.query(sql), options), dax),
   });
 }
