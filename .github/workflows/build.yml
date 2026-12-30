@@ -119,7 +119,7 @@ jobs:
           cache-dependency-path: |
             dbt/requirements/*.txt
             ingestion/requirements.txt
-      - run: pip install -r ingestion/requirements.txt -r dbt/requirements/duckdb.txt
+      - run: pip install --upgrade -r ingestion/requirements.txt -r dbt/requirements/duckdb.txt
       - name: Cache DuckDB extensions
         # Extension binaries sit in a folder per duckdb version: a newer duckdb installs its own.
         uses: actions/cache@v4

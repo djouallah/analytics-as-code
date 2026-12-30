@@ -14,19 +14,22 @@ import pyarrow.parquet as pq
 
 def compare_aggregates(name, expected, actual):
     # Different summation orders can straddle the last stored decimal place.
-    rounded = 0
+    # Regional farm totals add already-rounded units. Keep this tighter than the
+    # 0.05 MWh rollup tolerance in assert_biz_curtailment_rules.
+    tolerance = Decimal("0.001") if name == "mart.fct_curtailment_region" else Decimal("0.0001")
+    rounded = []
     for left, right in zip(expected.order("ALL").fetchall(), actual.order("ALL").fetchall(), strict=True):
         for a, b in zip(left, right, strict=True):
             if a == b:
                 continue
             if isinstance(a, float) and isinstance(b, float) and isclose(a, b, rel_tol=1e-12, abs_tol=1e-8):
                 continue
-            if isinstance(a, Decimal) and isinstance(b, Decimal) and abs(a - b) <= Decimal("0.0001"):
-                rounded += 1
+            if isinstance(a, Decimal) and isinstance(b, Decimal) and abs(a - b) <= tolerance:
+                rounded.append(abs(a - b))
                 continue
             raise AssertionError(f"{name}: {left} vs {right}")
     if rounded:
-        print(f"{name}: {rounded} values differ by 0.0001")
+        print(f"{name}: {len(rounded)} rounded values differ, maximum {max(rounded)}")
 
 
 def run(target, command, *args):

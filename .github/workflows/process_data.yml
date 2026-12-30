@@ -106,16 +106,16 @@ jobs:
         run: pip install -r ingestion/requirements.txt
       - name: Install DuckDB packages
         if: env.ENGINE == 'duckdb' || (github.event_name == 'workflow_dispatch' && (inputs.rebuild != '' || inputs.correct_loads))
-        run: pip install -r dbt/requirements/duckdb.txt
+        run: pip install --upgrade -r dbt/requirements/duckdb.txt
       - name: Install Sail packages
         if: env.ENGINE == 'sail'
-        run: pip install -r dbt/requirements/sail.txt
+        run: pip install --upgrade -r dbt/requirements/sail.txt
       - name: Install Velox packages
         if: env.ENGINE == 'velox'
-        run: pip install -r dbt/requirements/velox.txt
+        run: pip install --upgrade -r dbt/requirements/velox.txt
       - name: Install Polars packages
         if: env.ENGINE == 'polars'
-        run: pip install -r dbt/requirements/polars.txt
+        run: pip install --upgrade -r dbt/requirements/polars.txt
       - name: Prepare Polars spill dir
         if: env.ENGINE == 'polars'
         run: |

@@ -82,7 +82,7 @@ jobs:
           cache-dependency-path: dbt/requirements/duckdb.txt
       - name: Install dbt v1 & DuckDB
         if: env.DBT_VERSION == 'v1' || inputs.run_layout == true
-        run: pip install -r dbt/requirements/duckdb.txt
+        run: pip install --upgrade -r dbt/requirements/duckdb.txt
       - name: Install stable dbt v2 (Rust binary)
         if: env.DBT_VERSION == 'v2' && (env.RUN_TESTS == 'true' || env.RUN_MAINTAIN == 'true')
         run: |
