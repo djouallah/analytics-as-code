@@ -42,9 +42,9 @@
     incremental_strategy='merge',
     merge_clauses={'when_matched': [{'action': 'do_nothing'}]},
     unique_key=['file', 'REGIONID', 'SETTLEMENTDATE', 'INTERVENTION'],
-    pre_hook="{{ sail_stage_table('price', 'daily', " ~ csv_cols ~ ", \"I = 'D' AND UNIT = 'DREGION' AND VERSION = '3'\")) }}",
+    pre_hook="{{ sail_stage_table('price', 'daily', " ~ csv_cols ~ ", \"I = 'D' AND UNIT = 'DREGION' AND VERSION = '3'\") }}",
     post_hook="{{ sail_record_and_drop_stage() }}"
-) }}
+)) }}
 
 -- depends_on: {{ ref('processed_files') }}
 

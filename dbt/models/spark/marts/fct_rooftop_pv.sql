@@ -12,9 +12,9 @@
     incremental_strategy='merge',
     merge_clauses={'when_matched': [{'action': 'do_nothing'}]},
     unique_key=['file', 'REGIONID', 'INTERVAL_DATETIME', 'TYPE'],
-    pre_hook="{{ sail_stage_table('rooftop_pv', ['rooftop_today', 'rooftop_weekly', 'rooftop_monthly'], " ~ csv_cols ~ ", \"REC = 'ACTUAL'\")) }}",
+    pre_hook="{{ sail_stage_table('rooftop_pv', ['rooftop_today', 'rooftop_weekly', 'rooftop_monthly'], " ~ csv_cols ~ ", \"REC = 'ACTUAL'\") }}",
     post_hook="{{ sail_record_and_drop_stage() }}"
-) }}
+)) }}
 
 -- depends_on: {{ ref('processed_files') }}
 

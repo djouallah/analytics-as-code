@@ -1,6 +1,8 @@
 """Compare local Iceblood Iceberg tables with the DuckDB CI build on the same archive."""
 
 import csv
+from decimal import Decimal
+from math import isclose
 import os
 from pathlib import Path
 import subprocess
@@ -8,6 +10,23 @@ import subprocess
 import duckdb
 import iceblood
 import pyarrow.parquet as pq
+
+
+def compare_aggregates(name, expected, actual):
+    # Different summation orders can straddle the last stored decimal place.
+    rounded = 0
+    for left, right in zip(expected.order("ALL").fetchall(), actual.order("ALL").fetchall(), strict=True):
+        for a, b in zip(left, right, strict=True):
+            if a == b:
+                continue
+            if isinstance(a, float) and isinstance(b, float) and isclose(a, b, rel_tol=1e-12, abs_tol=1e-8):
+                continue
+            if isinstance(a, Decimal) and isinstance(b, Decimal) and abs(a - b) <= Decimal("0.0001"):
+                rounded += 1
+                continue
+            raise AssertionError(f"{name}: {left} vs {right}")
+    if rounded:
+        print(f"{name}: {rounded} values differ by 0.0001")
 
 
 def run(target, command, *args):
@@ -31,6 +50,9 @@ def compare(database, folder):
             expected = db.sql(sql)
             if expected.columns != actual.column_names or expected.types != db.table("actual").types:
                 raise AssertionError(f"{name}: {expected.columns} {expected.types} vs {actual.schema}")
+            if name.startswith("mart.fct_curtailment") or name.endswith(("_daily", "_hourly")):
+                compare_aggregates(name, expected, db.table("actual"))
+                continue
             diff = db.sql(f"""
                 ({sql} EXCEPT ALL FROM actual) UNION ALL
                 (FROM actual EXCEPT ALL {sql}) LIMIT 2

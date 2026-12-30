@@ -7,9 +7,9 @@
     incremental_strategy='merge',
     merge_clauses={'when_matched': [{'action': 'do_nothing'}]},
     unique_key=['file', 'DUID', 'SETTLEMENTDATE'],
-    pre_hook="{{ sail_stage_table('scada_today', 'scada_today', " ~ csv_cols ~ ", \"I = 'D' AND TRY_CAST(SCADAVALUE AS DOUBLE) != 0\")) }}",
+    pre_hook="{{ sail_stage_table('scada_today', 'scada_today', " ~ csv_cols ~ ", \"I = 'D' AND TRY_CAST(SCADAVALUE AS DOUBLE) != 0\") }}",
     post_hook="{{ sail_record_and_drop_stage() }}"
-) }}
+)) }}
 
 -- depends_on: {{ ref('processed_files') }}
 
