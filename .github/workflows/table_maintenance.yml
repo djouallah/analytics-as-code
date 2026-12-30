@@ -2,7 +2,7 @@ name: Table Maintenance
 
 # Operational suite against the live OneLake Iceberg catalog:
 #   - pure-SQL Iceberg compaction & snapshot expiry (dbt run-operation maintain_tables)
-#   - dbt data-quality & business-logic tests (v1 Python or v2 Rust Fusion), on the compacted tables
+#   - dbt data-quality & business-logic tests on the compacted tables
 #   - Direct Lake Parquet layout audit (catalog/check_parquet_layout.py, dispatch only)
 # Daily at 21:15 UTC: maintenance, then tests (dbt v1). Without it the hourly loads pile up small
 # files and snapshots, every Process Data run gets slower, and once a run outlasts its ~60 min
@@ -15,12 +15,13 @@ on:
   workflow_dispatch:
     inputs:
       dbt_version:
-        description: 'Stable dbt engine for tests & SQL maintenance (v1 = Python dbt-core; v2 = Rust Fusion)'
+        description: 'Engine for maintenance and tests: DuckDB (v1 Core or v2 Fusion) or Iceblood (Core)'
         type: choice
         default: v1
         options:
           - v1
           - v2
+          - iceblood
       run_tests:
         description: 'Run full dbt test suite (146 data integrity + business logic tests)'
         type: boolean
@@ -73,13 +74,16 @@ jobs:
       RUN_TESTS: ${{ github.event_name == 'schedule' || inputs.run_tests != false }}
     steps:
       - uses: actions/checkout@v4
-      - name: Set up Python (v1 or layout check)
-        if: env.DBT_VERSION == 'v1' || inputs.run_layout == true
+      - name: Set up Python (Core or layout check)
+        if: env.DBT_VERSION != 'v2' || inputs.run_layout == true
         uses: actions/setup-python@v5
         with:
           python-version: "3.11"
           cache: pip
-          cache-dependency-path: dbt/requirements/duckdb.txt
+          cache-dependency-path: dbt/requirements/*.txt
+      - name: Install stable Iceblood and dbt Core
+        if: env.DBT_VERSION == 'iceblood'
+        run: pip install --upgrade -r dbt/requirements/iceblood.txt
       - name: Install dbt v1 & DuckDB
         if: env.DBT_VERSION == 'v1' || inputs.run_layout == true
         run: pip install --upgrade -r dbt/requirements/duckdb.txt
@@ -100,25 +104,26 @@ jobs:
           TOKEN=$(az account get-access-token --resource https://storage.azure.com/ --query accessToken -o tsv)
           echo "::add-mask::$TOKEN"
           echo "ONELAKE_TOKEN=$TOKEN" >> "$GITHUB_ENV"
-      - name: Pure-SQL Iceberg table maintenance (v2)
-        if: env.DBT_VERSION == 'v2' && env.RUN_MAINTAIN == 'true'
-        run: |
-          if [ -n "${{ inputs.maintain_tables }}" ]; then
-            ARGS=$(python3 -c 'import json, sys; print(json.dumps({"tables": [t.strip() for t in sys.argv[1].split(",") if t.strip()]}))' "${{ inputs.maintain_tables }}")
-            dbt run-operation maintain_tables --args "$ARGS" --target v2 --project-dir dbt --profiles-dir dbt
-          else
-            dbt run-operation maintain_tables --target v2 --project-dir dbt --profiles-dir dbt
+          if [ "$DBT_VERSION" = iceblood ]; then
+            echo "AZURE_STORAGE_ACCOUNT=onelake" >> "$GITHUB_ENV"
+            echo "AZURE_STORAGE_ENDPOINT=https://onelake.blob.fabric.microsoft.com" >> "$GITHUB_ENV"
+            echo "AZURE_STORAGE_TOKEN=$TOKEN" >> "$GITHUB_ENV"
           fi
-      - name: Pure-SQL Iceberg table maintenance (v1)
-        if: env.DBT_VERSION == 'v1' && env.RUN_MAINTAIN == 'true'
+      - name: Pure-SQL Iceberg table maintenance
+        if: env.RUN_MAINTAIN == 'true'
+        env:
+          TABLES: ${{ inputs.maintain_tables }}
         run: |
-          python -c "import duckdb; duckdb.sql('FORCE INSTALL iceberg FROM core_nightly')"
-          if [ -n "${{ inputs.maintain_tables }}" ]; then
-            ARGS=$(python3 -c 'import json, sys; print(json.dumps({"tables": [t.strip() for t in sys.argv[1].split(",") if t.strip()]}))' "${{ inputs.maintain_tables }}")
-            dbt run-operation maintain_tables --args "$ARGS" --target maintain --project-dir dbt --profiles-dir dbt
-          else
-            dbt run-operation maintain_tables --target maintain --project-dir dbt --profiles-dir dbt
+          target="$DBT_VERSION"
+          if [ "$target" = v1 ]; then
+            python -c "import duckdb; duckdb.sql('FORCE INSTALL iceberg FROM core_nightly')"
+            target=maintain
           fi
+          args=()
+          if [ -n "$TABLES" ]; then
+            args=(--args "$(python3 -c 'import json, sys; print(json.dumps({"tables": [t.strip() for t in sys.argv[1].split(",") if t.strip()]}))' "$TABLES")")
+          fi
+          dbt run-operation maintain_tables "${args[@]}" --target "$target" --project-dir dbt --profiles-dir dbt
       # A fresh token for the tests: maintenance can use up a good part of the first one's ~60 min.
       # The tests run even if maintenance failed.
       - name: Refresh OneLake token
@@ -127,6 +132,12 @@ jobs:
           TOKEN=$(az account get-access-token --resource https://storage.azure.com/ --query accessToken -o tsv)
           echo "::add-mask::$TOKEN"
           echo "ONELAKE_TOKEN=$TOKEN" >> "$GITHUB_ENV"
+          if [ "$DBT_VERSION" = iceblood ]; then
+            echo "AZURE_STORAGE_TOKEN=$TOKEN" >> "$GITHUB_ENV"
+          fi
+      - name: dbt test (Iceblood)
+        if: ${{ !cancelled() && env.DBT_VERSION == 'iceblood' && env.RUN_TESTS == 'true' }}
+        run: dbt test --target iceblood --project-dir dbt --profiles-dir dbt
       # Reuse maintenance's nightly Iceberg build. DuckDB rejects a switch to prod's release origin.
       - name: dbt test (v1)
         if: ${{ !cancelled() && env.DBT_VERSION == 'v1' && env.RUN_TESTS == 'true' }}

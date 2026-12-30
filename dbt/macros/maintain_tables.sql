@@ -1,4 +1,4 @@
-{#-- Pure-SQL Iceberg table maintenance on DuckDB (`dbt run-operation maintain_tables --target v2`).
+{#-- Pure-SQL Iceberg table maintenance on Iceblood or DuckDB.
      Compacts small data files (>= min_input_files, target_mb MiB) and expires snapshots older
      than `expire_days` (keeping the latest snapshot and deleting freed files via DuckDB
      iceberg core_nightly). Zero Python required when invoked via the dbt v2 Rust binary.
@@ -37,15 +37,31 @@
   {%- set todo = tables if tables is not none else default_tables -%}
   {%- set target_bytes = (target_mb | int) * 1024 * 1024 -%}
 
-  {%- set ver = run_query("SELECT version(), (SELECT extension_version FROM duckdb_extensions() WHERE extension_name = 'iceberg')").rows[0] -%}
-  {%- do log("maintain_tables: duckdb " ~ ver[0] ~ ", iceberg extension " ~ ver[1] ~ " (" ~ todo | length ~ " tables)", info=True) -%}
+  {%- for tbl in todo if tbl not in default_tables -%}
+    {{ exceptions.raise_compiler_error("Unknown maintenance table: " ~ tbl) }}
+  {%- endfor -%}
+  {%- if target.type == 'iceblood' -%}
+    {%- do log("maintain_tables: iceblood " ~ run_query("SELECT version()").rows[0][0] ~ " (" ~ todo | length ~ " tables)", info=True) -%}
+  {%- else -%}
+    {%- set ver = run_query("SELECT version(), (SELECT extension_version FROM duckdb_extensions() WHERE extension_name = 'iceberg')").rows[0] -%}
+    {%- do log("maintain_tables: duckdb " ~ ver[0] ~ ", iceberg extension " ~ ver[1] ~ " (" ~ todo | length ~ " tables)", info=True) -%}
+  {%- endif -%}
 
   {%- set cutoff = run_query("SELECT strftime(now() - INTERVAL " ~ (expire_days | int) ~ " DAY, '%Y-%m-%d %H:%M:%S')").rows[0][0] -%}
   {%- do log("maintain_tables: compact >= " ~ min_input_files ~ " files -> " ~ target_mb ~ " MiB; expire snapshots older than " ~ cutoff ~ " UTC", info=True) -%}
 
   {%- for tbl in todo -%}
-    {%- set fqn = 'iceberg_catalog.' ~ tbl -%}
     {%- set t0 = modules.datetime.datetime.now() -%}
+    {%- if target.type == 'iceblood' -%}
+      {%- do run_query(
+        "CALL system.rewrite_data_files(table => '" ~ tbl ~ "', options => map("
+        ~ "'target-file-size-bytes', '" ~ target_bytes ~ "', 'min-input-files', '" ~ (min_input_files | int) ~ "'))"
+      ) -%}
+      {%- do run_query(
+        "CALL system.expire_snapshots(table => '" ~ tbl ~ "', older_than => TIMESTAMP '" ~ cutoff ~ "', retain_last => 1)"
+      ) -%}
+    {%- else -%}
+    {%- set fqn = 'iceberg_catalog.' ~ tbl -%}
     {%- do run_query(
           "CALL iceberg_rewrite_data_files('" ~ fqn ~ "', "
           ~ "target_file_size_bytes => " ~ target_bytes ~ ", "
@@ -56,6 +72,7 @@
           ~ "older_than => TIMESTAMP '" ~ cutoff ~ "', "
           ~ "retain_last => 1)"
         ) -%}
+    {%- endif -%}
     {%- set secs = (modules.datetime.datetime.now() - t0).total_seconds() -%}
     {%- do log("[" ~ loop.index ~ "/" ~ todo | length ~ "] " ~ tbl ~ " maintained in " ~ "%.1f" | format(secs) ~ "s", info=True) -%}
   {%- endfor -%}
