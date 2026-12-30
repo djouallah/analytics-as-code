@@ -34,18 +34,13 @@ jobs:
       # Warehouse is profile-only: the project exposures require models it doesn't have.
       - if: matrix.target == 'dwh'
         run: |
-          python - <<'PY'
-          import os
-          from dbt_common.context import set_invocation_context
-          from dbt.config.profile import Profile, read_profile
-          from dbt.config.renderer import ProfileRenderer
-          set_invocation_context(os.environ)
-          Profile.from_raw_profiles(read_profile("dbt"), "iceberg_as_code", ProfileRenderer(), target_override="dwh")
-          PY
+          mkdir "$RUNNER_TEMP/warehouse"
+          printf 'name: warehouse_check\nprofile: iceberg_as_code\n' > "$RUNNER_TEMP/warehouse/dbt_project.yml"
+          dbt parse --profiles-dir dbt --project-dir "$RUNNER_TEMP/warehouse" --target dwh
       - if: matrix.target != 'dwh'
         run: |
           if [ "${{ matrix.target }}" = v2 ]; then
-            dbt parse --profiles-dir dbt --project-dir dbt --target v2 --warn-error-options '{"warn":["UnusedConfigKey"]}' --static-analysis off
+            dbt parse --profiles-dir dbt --project-dir dbt --target v2 --warn-error-options '{"warn":["UnusedConfigKey"]}'
             exit
           fi
           dbt --version

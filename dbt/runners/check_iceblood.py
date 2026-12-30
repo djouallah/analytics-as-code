@@ -38,7 +38,7 @@ def compare(database, folder):
             if diff:
                 raise AssertionError(f"{name}: differing rows {diff}")
             print(name, actual.num_rows, flush=True)
-        return db.sql("SELECT count(*) FROM landing.processed_files").fetchone()[0]
+        return db.execute("SELECT count(*) FROM landing.processed_files").fetchone()[0]
 
 
 def main():
