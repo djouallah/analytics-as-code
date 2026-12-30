@@ -8,7 +8,7 @@
 -- SETTLEMENTDATE / INTERVAL_DATETIME are AEST wall clock labelled UTC: timezone('UTC', ...)
 -- reads the wall clock back, and "now" is Brisbane's. DATE is the AEST date already.
 -- Skipped on the ci target, whose facts hold whatever one build downloaded.
-{% if target.name == 'ci' %}
+{% if target.name in ('ci', 'iceblood_ci') %}
 SELECT NULL AS feed WHERE FALSE
 {% else %}
 WITH now_aest AS (SELECT timezone('Australia/Brisbane', now()) AS t),

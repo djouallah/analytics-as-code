@@ -31,6 +31,33 @@ jobs:
         run: |
           curl -fsSL https://public.cdn.getdbt.com/fs/install/install.sh | sh -s -- --update
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
-      - run: |
+      # Warehouse is profile-only: the project exposures require models it doesn't have.
+      - if: matrix.target == 'dwh'
+        run: |
+          python - <<'PY'
+          from dbt.config.profile import Profile, read_profile
+          from dbt.config.renderer import ProfileRenderer
+          Profile.from_raw_profiles(read_profile("dbt"), "iceberg_as_code", ProfileRenderer(), target_override="dwh")
+          PY
+      - if: matrix.target != 'dwh'
+        run: |
+          if [ "${{ matrix.target }}" = v2 ]; then
+            export DBT_WARN_ERROR_OPTIONS='{"warn":["UnusedConfigKey"]}'
+          fi
           dbt --version
           dbt parse --profiles-dir dbt --project-dir dbt --target ${{ matrix.target == 'duckdb' && 'ci' || matrix.target }}
+
+  parity:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install --upgrade -r ingestion/requirements.txt -r dbt/requirements/duckdb.txt -r dbt/requirements/iceblood.txt
+      - run: python ingestion/ingest.py
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          FILES_PATH: ${{ runner.temp }}/archive
+      - run: python dbt/runners/check_iceblood.py

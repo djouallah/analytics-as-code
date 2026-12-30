@@ -17,7 +17,7 @@
   {%- endif -%}
   {%- set started = modules.datetime.datetime.now() -%}
   {%- set sql -%}
-    {%- if target.name == 'ci' or target.type in ('polars', 'fabric') -%}
+    {%- if target.name == 'ci' or target.type in ('polars', 'fabric', 'iceblood') -%}
       {#- Plain DuckDB (ci), Polars 2.2+ (Iceberg manifest stats), and Fabric Warehouse (dwh). -#}
       SELECT CAST(MIN({{ column }}) AS VARCHAR), CAST(MAX({{ column }}) AS VARCHAR), 0
       FROM {{ relation }}

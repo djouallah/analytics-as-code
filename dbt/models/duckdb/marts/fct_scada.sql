@@ -50,7 +50,8 @@
 WITH scada_staging AS (
   SELECT *
   FROM read_csv(
-    {{ source('aemo', 'daily_dunit') }},
+    {{ archive_source('aemo', 'daily_dunit') }},
+    {% if target.type == 'iceblood' %}parallel = false, delim = ',',{% endif %}
     skip = 1,
     header = 0,
     all_varchar = 1,
@@ -58,6 +59,7 @@ WITH scada_staging AS (
       {%- for name in csv_cols %}
       '{{ name }}': 'VARCHAR'{{ "," if not loop.last }}
       {%- endfor %}
+      {{ iceblood_padding(csv_cols | length) }}
     },
     filename = 1,
     null_padding = true,

@@ -32,7 +32,8 @@
 WITH scada_staging AS (
   SELECT *
   FROM read_csv(
-    {{ source('aemo', 'dispatch_scada') }},
+    {{ archive_source('aemo', 'dispatch_scada') }},
+    {% if target.type == 'iceblood' %}parallel = false, delim = ',',{% endif %}
     skip = 1,
     header = 0,
     all_varchar = 1,
@@ -45,6 +46,7 @@ WITH scada_staging AS (
       'DUID': 'VARCHAR',
       'SCADAVALUE': 'double',
       'LASTCHANGED': 'timestamp'
+      {{ iceblood_padding(8) }}
     },
     filename = 1,
     null_padding = true,

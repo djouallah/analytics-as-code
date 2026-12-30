@@ -81,7 +81,7 @@ WITH
            coalesce("Dispatch Type" ILIKE '%load%', false)
              AND NOT (starts_with(DUID, 'DRX') OR starts_with(DUID, 'RT_')) AS IsLoad,
            CASE WHEN "Dispatch Type" ILIKE '%load%' THEN 1 ELSE 0 END AS priority
-    FROM read_csv({{ source('duid_reference', 'registration') }}, all_varchar = true)
+    FROM read_csv({{ archive_source('duid_reference', 'registration') }}, all_varchar = true)
     WHERE length(DUID) > 2
     UNION ALL
     SELECT regexp_replace(DUID, '\s', '', 'g'), Region, "Fuel Source - Descriptor", Participant,
@@ -94,7 +94,7 @@ WITH
            coalesce("Dispatch Type" ILIKE '%load%', false)
              AND NOT (starts_with(DUID, 'DRX') OR starts_with(DUID, 'RT_')) AS IsLoad,
            2
-    FROM read_csv({{ source('duid_reference', 'duid_unregistered') }}, all_varchar = true)
+    FROM read_csv({{ archive_source('duid_reference', 'duid_unregistered') }}, all_varchar = true)
     WHERE length(DUID) > 2
   ),
 
@@ -140,12 +140,12 @@ WITH
       "Facility Code" AS DUID,
       "Participant Name" AS Participant
     FROM
-      read_csv_auto({{ source('duid_reference', 'facilities') }})
+      read_csv_auto({{ archive_source('duid_reference', 'facilities') }})
   ),
 
   wa_energy AS (
     SELECT *
-    FROM read_csv_auto({{ source('duid_reference', 'WA_ENERGY') }}, header = 1)
+    FROM read_csv_auto({{ archive_source('duid_reference', 'WA_ENERGY') }}, header = 1)
   ),
 
   duid_wa AS (
@@ -227,7 +227,7 @@ WITH
       duid,
       max(latitude) as latitude,
       max(longitude) as longitude
-    FROM read_csv({{ source('duid_reference', 'geo_data') }})
+    FROM read_csv({{ archive_source('duid_reference', 'geo_data') }})
     WHERE latitude IS NOT NULL
     GROUP BY duid
   ),

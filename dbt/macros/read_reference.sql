@@ -4,7 +4,7 @@
      no previous copy to keep (ingestion/ingest.py). The run logs this. dim_duid updates changed
      rows on the next run once reference files arrive; dim_interconnector is insert-only. --#}
 {% macro read_reference(name, columns) -%}
-{%- set path = source('duid_reference', name) -%}
+{%- set path = archive_source('duid_reference', name) -%}
 {%- if execute and flags.WHICH in ('run', 'build', 'retry')
       and run_query("SELECT count(*) FROM glob(" ~ path ~ ")").columns[0].values()[0] == 0 -%}
   {{- log(name ~ ".csv is not there yet: read as no rows (" ~ this.identifier ~ ")", info=true) -}}

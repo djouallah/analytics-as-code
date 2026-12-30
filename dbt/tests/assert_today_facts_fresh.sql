@@ -3,7 +3,7 @@
 -- failing (e.g. a pre-hook that keeps finding no files). SETTLEMENTDATE is AEST wall clock
 -- labelled UTC, so timezone('UTC', ...) reads the wall clock back and "now" is Brisbane's.
 -- Skipped on the ci target, whose in-memory facts hold whatever one build downloaded.
-{% if target.name == 'ci' %}
+{% if target.name in ('ci', 'iceblood_ci') %}
 SELECT NULL AS model WHERE FALSE
 {% else %}
 WITH latest AS (

@@ -88,6 +88,8 @@ jobs:
         run: |
           curl -fsSL https://public.cdn.getdbt.com/fs/install/install.sh | sh -s -- --update
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          # Fusion only tests and maintains tables; merge_clauses belongs to the Python writers.
+          echo 'DBT_WARN_ERROR_OPTIONS={"warn":["UnusedConfigKey"]}' >> "$GITHUB_ENV"
           "$HOME/.local/bin/dbt" --version
       - name: Azure federated login
         uses: azure/login@v2

@@ -78,7 +78,8 @@
 WITH regionsum_staging AS (
   SELECT *
   FROM read_csv(
-    {{ source('aemo', 'dispatchis_regionsum') }},
+    {{ archive_source('aemo', 'dispatchis_regionsum') }},
+    {% if target.type == 'iceblood' %}parallel = false, delim = ',',{% endif %}
     skip = 1,
     header = 0,
     all_varchar = 1,
@@ -86,6 +87,7 @@ WITH regionsum_staging AS (
       {%- for name in csv_cols %}
       '{{ name }}': 'VARCHAR'{{ "," if not loop.last }}
       {%- endfor %}
+      {{ iceblood_padding(csv_cols | length) }}
     },
     filename = 1,
     null_padding = true,
