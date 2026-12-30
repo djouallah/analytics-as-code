@@ -1,13 +1,13 @@
 -- Interconnector flow & limits per 5 minutes (Sail): exact same Iceberg schema, types and
 -- logic as dbt/models/duckdb/marts/fct_interconnector.sql.
-{{ config(
+{{ config(merge_config(
     materialized='incremental',
     incremental_strategy='merge',
     unique_key=['interconnector', 'date', 'time'],
     merge_clauses={'when_matched': [{'action': 'do_nothing'}]},
     schema='mart',
     tags=['powerbi']
-) }}
+)) }}
 
 SELECT
   INTERCONNECTORID AS interconnector,

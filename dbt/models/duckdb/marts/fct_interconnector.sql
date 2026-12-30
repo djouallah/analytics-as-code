@@ -7,14 +7,14 @@
 -- Insert-only merge on the grain: a missing interval is added, a stored value is not
 -- revised; rebuild=fct_interconnector resets it. Small (7 links), so every run recomputes
 -- all of it and the merge adds what is missing.
-{{ config(
+{{ config(merge_config(
     materialized='incremental',
     incremental_strategy='merge',
     unique_key=['interconnector', 'date', 'time'],
     merge_clauses={'when_matched': [{'action': 'do_nothing'}]},
     schema='mart',
     tags=['powerbi']
-) }}
+)) }}
 
 SELECT
   INTERCONNECTORID AS interconnector,

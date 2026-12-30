@@ -7,14 +7,14 @@
 -- Power BI-facing summary at (date, time, DUID) (Sail): exact same Iceberg schema,
 -- DECIMAL(18, 4) types, UTC cutoff timestamp, rooftop interpolation and date-range scoping
 -- as dbt/models/duckdb/marts/fct_summary.sql.
-{{ config(
+{{ config(merge_config(
     materialized='incremental',
     incremental_strategy='merge',
     unique_key=['date', 'time', 'DUID'],
     merge_clauses={'when_matched': [{'action': 'do_nothing'}]},
     schema='mart',
     tags=['powerbi']
-) }}
+)) }}
 
 {%- set scoped = is_incremental() %}
 {%- set process_limit = env_var('process_limit', '1000') | int %}

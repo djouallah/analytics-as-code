@@ -1,11 +1,11 @@
 -- Regions dimension (Sail): exact same schema and logic as dbt/models/duckdb/dimensions/dim_region.sql.
-{{ config(
+{{ config(merge_config(
     materialized='incremental',
     incremental_strategy='merge',
     unique_key=['Region'],
     merge_clauses={'when_matched': [{'action': 'do_nothing'}]},
     tags=['powerbi']
-) }}
+)) }}
 
 {%- set regions_sql %}
 SELECT Region, MAX(State) AS State

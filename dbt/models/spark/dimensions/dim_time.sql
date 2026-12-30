@@ -1,12 +1,12 @@
 -- The 288 five-minute times of a day (Sail): exact same schema as
 -- dbt/models/duckdb/dimensions/dim_time.sql.
-{{ config(
+{{ config(merge_config(
     materialized='incremental',
     incremental_strategy='merge',
     unique_key=['time'],
     merge_clauses={'when_matched': [{'action': 'do_nothing'}]},
     tags=['powerbi']
-) }}
+)) }}
 
 {% if is_incremental() %}
 {{ nothing_to_do() }}

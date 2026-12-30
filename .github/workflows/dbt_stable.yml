@@ -39,12 +39,18 @@ jobs:
           dbt parse --profiles-dir dbt --project-dir "$RUNNER_TEMP/warehouse" --target dwh
       - if: matrix.target != 'dwh'
         run: |
-          if [ "${{ matrix.target }}" = v2 ]; then
-            dbt parse --profiles-dir dbt --project-dir dbt --target v2 --warn-error-options '{"warn":["UnusedConfigKey"]}'
-            exit
-          fi
           dbt --version
           dbt parse --profiles-dir dbt --project-dir dbt --target ${{ matrix.target == 'duckdb' && 'ci' || matrix.target }}
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          nodes = json.loads(Path("dbt/target/manifest.json").read_text())["nodes"]
+          models = [n for n in nodes.values() if n["resource_type"] == "model"]
+          assert len(models) == 24, len(models)
+          if "${{ matrix.target }}" not in ("polars", "v2"):
+              merges = [m["config"] for m in models if m["config"]["incremental_strategy"] == "merge"]
+              assert len(merges) == 22 and all(m["merge_clauses"] and m["unique_key"] for m in merges)
+          PY
 
   parity:
     runs-on: ubuntu-latest

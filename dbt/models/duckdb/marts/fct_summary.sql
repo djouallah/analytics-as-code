@@ -74,14 +74,14 @@
 --
 -- Tagged `powerbi`: process_data.yml builds the mart tables in a step of their own, after
 -- the landing facts they read, so a failure here cannot fail the load of those.
-{{ config(
+{{ config(merge_config(
     materialized='incremental',
     incremental_strategy='merge',
     unique_key=['date', 'time', 'DUID'],
     merge_clauses={'when_matched': [{'action': 'do_nothing'}]},
     schema='mart',
     tags=['powerbi']
-) }}
+)) }}
 
 {# No full-history lever inside the model, deliberately: a var that makes the incremental
    branch emit all history would hand the merge the whole table as a source. Reset =

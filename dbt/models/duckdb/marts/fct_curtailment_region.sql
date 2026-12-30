@@ -13,7 +13,7 @@
 -- the run no longer gives (until 2026-10-17 a pre-hook DELETE in a commit of its own, then an
 -- insert-only merge: OneLake refused delete files and data files in one commit). Small (a row
 -- per region, day and fuel), so every run recomputes all of it.
-{{ config(
+{{ config(merge_config(
     materialized='incremental',
     incremental_strategy='merge',
     unique_key=['REGIONID', 'date', 'fuel'],
@@ -29,7 +29,7 @@
     },
     schema='mart',
     tags=['powerbi']
-) }}
+)) }}
 
 {#- The farms' newest day, from the manifests: a literal, so the scans of fct_region prune. #}
 {%- set farms_min, farms_max = date_bounds(ref('fct_curtailment'), 'date') %}

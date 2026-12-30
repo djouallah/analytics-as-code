@@ -4,13 +4,13 @@
 -- by the reader, never stored. `time` is the HHMM the facts carry (1435 is 14:35, the
 -- interval ends at it); `minute` is the same as minutes since midnight, which is what the
 -- arithmetic needs. Insert-only merge: a fixed list, so once it is there a run sends nothing.
-{{ config(
+{{ config(merge_config(
     materialized='incremental',
     incremental_strategy='merge',
     unique_key=['time'],
     merge_clauses={'when_matched': [{'action': 'do_nothing'}]},
     tags=['powerbi']
-) }}
+)) }}
 
 {% if is_incremental() %}
 {{ nothing_to_do() }}

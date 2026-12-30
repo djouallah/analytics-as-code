@@ -10,14 +10,14 @@
 -- Rooftop solar is five units of fct_summary since 2026-10-07. var backfill_rooftop (a
 -- dispatch input of process_data.yml, once) also adds their rows for every month this table
 -- already holds: those months were written before fct_summary had them.
-{{ config(
+{{ config(merge_config(
     materialized='incremental',
     incremental_strategy='merge',
     unique_key=['DUID', 'month', 'hour'],
     merge_clauses={'when_matched': [{'action': 'do_nothing'}]},
     schema='mart',
     tags=['powerbi']
-) }}
+)) }}
 
 {%- set to_write, held_min, held_max = pending_months() %}
 {% if not to_write and not var('backfill_rooftop', false) %}

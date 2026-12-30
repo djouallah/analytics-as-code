@@ -1,13 +1,13 @@
 -- Curtailed energy per semi-scheduled unit and whole day (Sail): exact same Iceberg schema,
 -- types and logic as dbt/models/duckdb/marts/fct_curtailment.sql.
-{{ config(
+{{ config(merge_config(
     materialized='incremental',
     incremental_strategy='merge',
     unique_key=['DUID', 'date'],
     merge_clauses={'when_matched': [{'action': 'do_nothing'}]},
     schema='mart',
     tags=['powerbi']
-) }}
+)) }}
 
 {%- set ranges = pending_day_ranges() %}
 

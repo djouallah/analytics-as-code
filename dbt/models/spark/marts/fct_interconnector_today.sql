@@ -11,12 +11,12 @@
 {%- set numeric = ['INTERVENTION', 'METEREDMWFLOW', 'MWFLOW', 'MWLOSSES', 'MARGINALVALUE',
     'VIOLATIONDEGREE', 'EXPORTLIMIT', 'IMPORTLIMIT', 'MARGINALLOSS'] -%}
 
-{{ config(
+{{ config(merge_config(
     materialized='incremental',
     incremental_strategy='merge',
     merge_clauses={'when_matched': [{'action': 'do_nothing'}]},
     unique_key=['file', 'INTERCONNECTORID', 'SETTLEMENTDATE', 'INTERVENTION'],
-    pre_hook="{{ sail_stage_table('interconnector_today', ['price_today', 'interconnector_monthly'], " ~ csv_cols ~ ", \"I = 'D' AND REC = 'INTERCONNECTORRES'\") }}",
+    pre_hook="{{ sail_stage_table('interconnector_today', ['price_today', 'interconnector_monthly'], " ~ csv_cols ~ ", \"I = 'D' AND REC = 'INTERCONNECTORRES'\")) }}",
     post_hook="{{ sail_record_and_drop_stage() }}"
 ) }}
 

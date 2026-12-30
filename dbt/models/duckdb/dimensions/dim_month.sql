@@ -11,13 +11,13 @@
 -- on its 1st to the last month it ends on its last day. When this table already holds all of
 -- them, there is nothing to write and nothing is sent (macros/nothing_to_do.sql); when only
 -- newer ones are missing, only the days after the newest month held are read.
-{{ config(
+{{ config(merge_config(
     materialized='incremental',
     incremental_strategy='merge',
     unique_key=['month'],
     merge_clauses={'when_matched': [{'action': 'do_nothing'}]},
     tags=['powerbi']
-) }}
+)) }}
 
 {%- set td = modules.datetime.timedelta %}
 {%- set daily_min, daily_max = date_bounds(ref('fct_summary_daily'), 'date') %}

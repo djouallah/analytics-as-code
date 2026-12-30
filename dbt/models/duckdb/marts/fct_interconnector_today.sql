@@ -11,12 +11,12 @@
 -- IMPORTLIMIT bound it in the same sign convention.
 --
 -- Insert-only merge, same reasons as the other facts (see fct_price_today.sql).
-{{ config(
+{{ config(merge_config(
     materialized='incremental',
     incremental_strategy='merge',
     merge_clauses={'when_matched': [{'action': 'do_nothing'}]},
     unique_key=['file', 'INTERCONNECTORID', 'SETTLEMENTDATE', 'INTERVENTION'],
-    pre_hook="{{ set_pending_archive_paths('interconnector_today_paths', ['price_today', 'interconnector_monthly']) }}",
+    pre_hook="{{ set_pending_archive_paths('interconnector_today_paths', ['price_today', 'interconnector_monthly'])) }}",
     post_hook={"sql": "{{ record_processed_files('interconnector_today_paths') }}", "transaction": false}
 ) }}
 

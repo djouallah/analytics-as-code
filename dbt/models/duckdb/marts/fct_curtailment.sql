@@ -17,14 +17,14 @@
 -- process_limit days below the oldest, newest first. A unit that is not Semi-Scheduled in
 -- dim_duid when its day is written is not there; rebuild=fct_curtailment recomputes
 -- everything.
-{{ config(
+{{ config(merge_config(
     materialized='incremental',
     incremental_strategy='merge',
     unique_key=['DUID', 'date'],
     merge_clauses={'when_matched': [{'action': 'do_nothing'}]},
     schema='mart',
     tags=['powerbi']
-) }}
+)) }}
 
 {%- set ranges = pending_day_ranges() %}
 

@@ -17,14 +17,14 @@
 -- Rooftop solar is five units of fct_summary since 2026-10-07. var backfill_rooftop (a
 -- dispatch input of process_data.yml, once) also adds their rows for every day this table
 -- already holds: those days were written before fct_summary had them.
-{{ config(
+{{ config(merge_config(
     materialized='incremental',
     incremental_strategy='merge',
     unique_key=['DUID', 'date'],
     merge_clauses={'when_matched': [{'action': 'do_nothing'}]},
     schema='mart',
     tags=['powerbi']
-) }}
+)) }}
 
 {#- The oldest day fct_summary holds (it fills newest first) is the floor: a day it does
     not hold yet waits. lookback=30 matches AEMO's fortnightly registration cadence so a newly

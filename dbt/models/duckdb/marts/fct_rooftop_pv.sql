@@ -14,12 +14,12 @@
 -- release in favour of ROOFTOP_PV_ACTUAL_PRED/_RUN; neither was published on 2026-10-02.
 --
 -- Insert-only merge, same reasons as the other facts (see fct_price_today.sql).
-{{ config(
+{{ config(merge_config(
     materialized='incremental',
     incremental_strategy='merge',
     merge_clauses={'when_matched': [{'action': 'do_nothing'}]},
     unique_key=['file', 'REGIONID', 'INTERVAL_DATETIME', 'TYPE'],
-    pre_hook="{{ set_pending_archive_paths('rooftop_pv_paths', ['rooftop_today', 'rooftop_weekly', 'rooftop_monthly']) }}",
+    pre_hook="{{ set_pending_archive_paths('rooftop_pv_paths', ['rooftop_today', 'rooftop_weekly', 'rooftop_monthly'])) }}",
     post_hook={"sql": "{{ record_processed_files('rooftop_pv_paths') }}", "transaction": false}
 ) }}
 

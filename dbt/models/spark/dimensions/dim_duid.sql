@@ -9,7 +9,7 @@
   {%- do changed.append('DBT_INTERNAL_DEST.`' ~ c ~ '` IS DISTINCT FROM DBT_INTERNAL_SOURCE.`' ~ c ~ '`') -%}
 {%- endfor -%}
 
-{{ config(
+{{ config(merge_config(
     materialized='incremental',
     incremental_strategy='merge',
     unique_key=['DUID'],
@@ -18,7 +18,7 @@
       'when_not_matched': [{'action': 'insert', 'mode': 'by_name'}]
     },
     on_schema_change='sync_all_columns'
-) }}
+)) }}
 
 {%- if execute and flags.WHICH in ('run', 'build', 'retry') %}
   {%- do run_query(sail_register_reference_view('sail_registration', 'registration')) %}

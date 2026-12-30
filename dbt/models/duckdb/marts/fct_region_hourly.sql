@@ -7,14 +7,14 @@
 -- the grain; rebuild=fct_region_hourly resets it. An incremental run reads only the months
 -- dim_month has and this table does not (macros/date_bounds.sql pending_months, from the
 -- manifests), as literals, so the scan of fct_region prunes; none missing, nothing is sent.
-{{ config(
+{{ config(merge_config(
     materialized='incremental',
     incremental_strategy='merge',
     unique_key=['REGIONID', 'month', 'hour'],
     merge_clauses={'when_matched': [{'action': 'do_nothing'}]},
     schema='mart',
     tags=['powerbi']
-) }}
+)) }}
 
 {%- set to_write, held_min, held_max = pending_months() %}
 {%- set held_next = (held_max + modules.datetime.timedelta(days=32)).replace(day=1) if held_max else none %}

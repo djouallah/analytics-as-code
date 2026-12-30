@@ -1,7 +1,7 @@
 -- Curtailed and available energy per region, day and fuel (Sail): exact same Iceberg schema,
 -- types and full row-replacing merge (update changed, insert new, delete stale 'aemo' rows)
 -- as dbt/models/duckdb/marts/fct_curtailment_region.sql.
-{{ config(
+{{ config(merge_config(
     materialized='incremental',
     incremental_strategy='merge',
     unique_key=['REGIONID', 'date', 'fuel'],
@@ -17,7 +17,7 @@
     },
     schema='mart',
     tags=['powerbi']
-) }}
+)) }}
 
 {%- set farms_min, farms_max = date_bounds(ref('fct_curtailment'), 'date') %}
 

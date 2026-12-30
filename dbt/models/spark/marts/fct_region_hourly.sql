@@ -1,13 +1,13 @@
 -- Average price per region, whole month and hour of day (Sail): exact same Iceberg schema,
 -- types and logic as dbt/models/duckdb/marts/fct_region_hourly.sql.
-{{ config(
+{{ config(merge_config(
     materialized='incremental',
     incremental_strategy='merge',
     unique_key=['REGIONID', 'month', 'hour'],
     merge_clauses={'when_matched': [{'action': 'do_nothing'}]},
     schema='mart',
     tags=['powerbi']
-) }}
+)) }}
 
 {%- set to_write, held_min, held_max = pending_months() %}
 {%- set held_next = (held_max + modules.datetime.timedelta(days=32)).replace(day=1) if held_max else none %}

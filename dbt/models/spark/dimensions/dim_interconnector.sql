@@ -1,12 +1,12 @@
 -- Interconnector links dimension (Sail): exact same schema and logic as
 -- dbt/models/duckdb/dimensions/dim_interconnector.sql.
-{{ config(
+{{ config(merge_config(
     materialized='incremental',
     incremental_strategy='merge',
     unique_key=['interconnector'],
     merge_clauses={'when_matched': [{'action': 'do_nothing'}]},
     tags=['powerbi']
-) }}
+)) }}
 
 {%- if execute and flags.WHICH in ('run', 'build', 'retry') %}
   {%- do run_query(sail_register_reference_view('sail_interconnector_ref', 'interconnector',

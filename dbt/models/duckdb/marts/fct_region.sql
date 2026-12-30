@@ -21,14 +21,14 @@
 -- a run), and every intraday interval after it. The date comes from the Iceberg manifests
 -- (macros/date_bounds.sql) and is written as a literal on all three sources, so their scans
 -- prune data files. A first build, or one after rebuild=fct_region, reads them whole.
-{{ config(
+{{ config(merge_config(
     materialized='incremental',
     incremental_strategy='merge',
     unique_key=['REGIONID', 'date', 'time'],
     merge_clauses={'when_matched': [{'action': 'do_nothing'}]},
     schema='mart',
     tags=['powerbi']
-) }}
+)) }}
 
 {%- set price_min, price_max = date_bounds(ref('fct_price'), 'DATE') %}
 {%- set window_from = price_max - modules.datetime.timedelta(days=6) if is_incremental() and price_max else none %}

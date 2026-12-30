@@ -1,13 +1,13 @@
 -- Regional 5-minute price, demand, net interchange & semi-scheduled wind/solar (Sail): exact
 -- same Iceberg schema, types and logic as dbt/models/duckdb/marts/fct_region.sql.
-{{ config(
+{{ config(merge_config(
     materialized='incremental',
     incremental_strategy='merge',
     unique_key=['REGIONID', 'date', 'time'],
     merge_clauses={'when_matched': [{'action': 'do_nothing'}]},
     schema='mart',
     tags=['powerbi']
-) }}
+)) }}
 
 {%- set price_min, price_max = date_bounds(ref('fct_price'), 'DATE') %}
 {%- set window_from = price_max - modules.datetime.timedelta(days=6) if is_incremental() and price_max else none %}

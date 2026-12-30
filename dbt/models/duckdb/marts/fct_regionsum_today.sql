@@ -10,12 +10,12 @@
 -- is not in it.
 --
 -- Insert-only merge, same reasons as the other facts (see fct_price_today.sql).
-{{ config(
+{{ config(merge_config(
     materialized='incremental',
     incremental_strategy='merge',
     merge_clauses={'when_matched': [{'action': 'do_nothing'}]},
     unique_key=['file', 'REGIONID', 'SETTLEMENTDATE', 'INTERVENTION'],
-    pre_hook="{{ set_pending_archive_paths('regionsum_today_paths', 'price_today') }}",
+    pre_hook="{{ set_pending_archive_paths('regionsum_today_paths', 'price_today')) }}",
     post_hook={"sql": "{{ record_processed_files('regionsum_today_paths') }}", "transaction": false}
 ) }}
 

@@ -1,13 +1,13 @@
 -- Rooftop solar per region and half hour with half-hour average price (Sail): exact same
 -- Iceberg schema, types and logic as dbt/models/duckdb/marts/fct_rooftop.sql.
-{{ config(
+{{ config(merge_config(
     materialized='incremental',
     incremental_strategy='merge',
     unique_key=['REGIONID', 'date', 'time'],
     merge_clauses={'when_matched': [{'action': 'do_nothing'}]},
     schema='mart',
     tags=['powerbi']
-) }}
+)) }}
 
 WITH
 half_hours AS (

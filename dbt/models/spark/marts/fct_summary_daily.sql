@@ -1,13 +1,13 @@
 -- Daily energy and revenue per unit (Sail): exact same Iceberg schema, types and logic as
 -- dbt/models/duckdb/marts/fct_summary_daily.sql.
-{{ config(
+{{ config(merge_config(
     materialized='incremental',
     incremental_strategy='merge',
     unique_key=['DUID', 'date'],
     merge_clauses={'when_matched': [{'action': 'do_nothing'}]},
     schema='mart',
     tags=['powerbi']
-) }}
+)) }}
 
 {%- set summary_min, summary_max = date_bounds(ref('fct_summary'), 'date') %}
 {%- set ranges = pending_day_ranges(floor=summary_min, lookback=30) %}

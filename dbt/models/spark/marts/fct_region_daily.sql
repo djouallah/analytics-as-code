@@ -1,13 +1,13 @@
 -- Daily average price, demand and net interchange per region (Sail): exact same Iceberg
 -- schema, types and logic as dbt/models/duckdb/marts/fct_region_daily.sql.
-{{ config(
+{{ config(merge_config(
     materialized='incremental',
     incremental_strategy='merge',
     unique_key=['REGIONID', 'date'],
     merge_clauses={'when_matched': [{'action': 'do_nothing'}]},
     schema='mart',
     tags=['powerbi']
-) }}
+)) }}
 
 {%- set this_min, this_max = date_bounds(this, 'date') if is_incremental() else (none, none) %}
 {%- set window_from = this_max - modules.datetime.timedelta(days=6) if this_max else none %}

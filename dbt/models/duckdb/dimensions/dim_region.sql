@@ -2,13 +2,13 @@
 -- filtered by. Taken from dim_duid, so it holds WA1 too (Western Australia, another market:
 -- units and no prices). Insert-only merge, like dim_duid: a region is added, never changed.
 -- With no region missing here, a run sends nothing.
-{{ config(
+{{ config(merge_config(
     materialized='incremental',
     incremental_strategy='merge',
     unique_key=['Region'],
     merge_clauses={'when_matched': [{'action': 'do_nothing'}]},
     tags=['powerbi']
-) }}
+)) }}
 
 {%- set regions_sql %}
 SELECT Region, MAX(State) AS State

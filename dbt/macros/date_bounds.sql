@@ -18,7 +18,7 @@
   {%- set started = modules.datetime.datetime.now() -%}
   {%- set sql -%}
     {%- if target.name == 'ci' or target.type in ('polars', 'fabric', 'iceblood') -%}
-      {#- Plain DuckDB (ci), Polars 2.2+ (Iceberg manifest stats), and Fabric Warehouse (dwh). -#}
+      {#- Iceblood and Polars use manifest stats for whole-table date bounds without deletes. -#}
       SELECT CAST(MIN({{ column }}) AS VARCHAR), CAST(MAX({{ column }}) AS VARCHAR), 0
       FROM {{ relation }}
     {%- elif target.type in ('spark', 'fabricspark') -%}

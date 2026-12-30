@@ -16,14 +16,14 @@
 -- Insert-only merge on the grain: a missing half hour is added, a stored value is not
 -- revised (a later version of an estimate is not picked up); rebuild=fct_rooftop resets it.
 -- Small, so every run recomputes all of it and the merge adds what is missing.
-{{ config(
+{{ config(merge_config(
     materialized='incremental',
     incremental_strategy='merge',
     unique_key=['REGIONID', 'date', 'time'],
     merge_clauses={'when_matched': [{'action': 'do_nothing'}]},
     schema='mart',
     tags=['powerbi']
-) }}
+)) }}
 
 WITH
 half_hours AS (

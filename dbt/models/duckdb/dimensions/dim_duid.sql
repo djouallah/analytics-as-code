@@ -23,7 +23,7 @@
 -- unit that leaves the files stays as it was: nothing is deleted. Until 2026-10-17 this was
 -- insert-only (OneLake refused delete files and data files in one commit), and a change
 -- reached the existing rows only with rebuild=dim_duid.
-{{ config(
+{{ config(merge_config(
     materialized='incremental',
     incremental_strategy='merge',
     unique_key=['DUID'],
@@ -32,7 +32,7 @@
       'when_not_matched': [{'action': 'insert', 'mode': 'by_name'}]
     },
     on_schema_change='sync_all_columns'
-) }}
+)) }}
 
 {% set units_sql %}
 WITH

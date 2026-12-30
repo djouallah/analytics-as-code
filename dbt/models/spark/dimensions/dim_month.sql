@@ -1,12 +1,12 @@
 -- Whole months dimension (Sail): exact same schema and logic as
 -- dbt/models/duckdb/dimensions/dim_month.sql.
-{{ config(
+{{ config(merge_config(
     materialized='incremental',
     incremental_strategy='merge',
     unique_key=['month'],
     merge_clauses={'when_matched': [{'action': 'do_nothing'}]},
     tags=['powerbi']
-) }}
+)) }}
 
 {%- set td = modules.datetime.timedelta %}
 {%- set daily_min, daily_max = date_bounds(ref('fct_summary_daily'), 'date') %}

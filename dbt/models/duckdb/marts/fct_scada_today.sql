@@ -5,12 +5,12 @@
 -- not-matched source row, so the pre-hook's DISTINCT (macros/pending_archive_files.sql)
 -- is what stops one file being read twice within a batch (the log is append-only and
 -- lists a file once per run it waited).
-{{ config(
+{{ config(merge_config(
     materialized='incremental',
     incremental_strategy='merge',
     merge_clauses={'when_matched': [{'action': 'do_nothing'}]},
     unique_key=['file', 'DUID', 'SETTLEMENTDATE'],
-    pre_hook="{{ set_pending_archive_paths('scada_today_paths', 'scada_today') }}",
+    pre_hook="{{ set_pending_archive_paths('scada_today_paths', 'scada_today')) }}",
     post_hook={"sql": "{{ record_processed_files('scada_today_paths') }}", "transaction": false}
 ) }}
 

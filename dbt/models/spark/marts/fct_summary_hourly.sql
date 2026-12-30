@@ -1,13 +1,13 @@
 -- Output energy per unit, whole month and hour of day (Sail): exact same Iceberg schema,
 -- types and logic as dbt/models/duckdb/marts/fct_summary_hourly.sql.
-{{ config(
+{{ config(merge_config(
     materialized='incremental',
     incremental_strategy='merge',
     unique_key=['DUID', 'month', 'hour'],
     merge_clauses={'when_matched': [{'action': 'do_nothing'}]},
     schema='mart',
     tags=['powerbi']
-) }}
+)) }}
 
 {%- set to_write, held_min, held_max = pending_months() %}
 {% if not to_write and not var('backfill_rooftop', false) %}

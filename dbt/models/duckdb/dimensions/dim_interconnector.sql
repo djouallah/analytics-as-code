@@ -4,13 +4,13 @@
 -- the links between regions of dim_region: AEMO's table also lists SNOWY1 and V-SN, from
 -- before the Snowy region was abolished in 2008. Insert-only merge, like dim_region: a link
 -- is added, never changed. With no link missing here, a run sends nothing.
-{{ config(
+{{ config(merge_config(
     materialized='incremental',
     incremental_strategy='merge',
     unique_key=['interconnector'],
     merge_clauses={'when_matched': [{'action': 'do_nothing'}]},
     tags=['powerbi']
-) }}
+)) }}
 
 {%- set links_sql %}
 SELECT

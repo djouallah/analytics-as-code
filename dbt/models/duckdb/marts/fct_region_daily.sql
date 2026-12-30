@@ -12,14 +12,14 @@
 -- the Iceberg manifests, a literal, so the scan of fct_region prunes), as fct_region does.
 -- When none of them is whole and missing here, it has nothing to write and sends nothing
 -- (macros/nothing_to_do.sql). A first build reads fct_region whole.
-{{ config(
+{{ config(merge_config(
     materialized='incremental',
     incremental_strategy='merge',
     unique_key=['REGIONID', 'date'],
     merge_clauses={'when_matched': [{'action': 'do_nothing'}]},
     schema='mart',
     tags=['powerbi']
-) }}
+)) }}
 
 {%- set this_min, this_max = date_bounds(this, 'date') if is_incremental() else (none, none) %}
 {%- set window_from = this_max - modules.datetime.timedelta(days=6) if this_max else none %}
