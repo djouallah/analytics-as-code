@@ -4,7 +4,7 @@ name: Table Maintenance
 #   - pure-SQL Iceberg compaction & snapshot expiry (dbt run-operation maintain_tables)
 #   - dbt data-quality & business-logic tests on the compacted tables
 #   - Direct Lake Parquet layout audit (catalog/check_parquet_layout.py, dispatch only)
-# Daily at 21:15 UTC: maintenance, then tests (dbt v1). Without it the hourly loads pile up small
+# Daily at 21:15 UTC: maintenance, then tests (Iceblood). Without it the hourly loads pile up small
 # files and snapshots, every Process Data run gets slower, and once a run outlasts its ~60 min
 # OneLake token it fails with 401 (Dec 2026, after the cron was removed).
 
@@ -17,7 +17,7 @@ on:
       dbt_version:
         description: 'Engine for maintenance and tests: DuckDB (v1 Core or v2 Fusion) or Iceblood (Core)'
         type: choice
-        default: v1
+        default: iceblood
         options:
           - v1
           - v2
@@ -68,7 +68,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 90
     env:
-      DBT_VERSION: ${{ inputs.dbt_version || 'v1' }}
+      DBT_VERSION: ${{ inputs.dbt_version || 'iceblood' }}
       # A scheduled run (no inputs) does both: maintenance first, then the tests.
       RUN_MAINTAIN: ${{ github.event_name == 'schedule' || inputs.run_maintain == true }}
       RUN_TESTS: ${{ github.event_name == 'schedule' || inputs.run_tests != false }}
