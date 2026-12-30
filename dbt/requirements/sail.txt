@@ -3,8 +3,8 @@
 #
 # dbt-spark WITHOUT the [session] extra: it would pull pyspark, and Sail needs pyspark-client
 # and never pyspark. Session mode imports pyspark at run time only.
-dbt-core==1.12.5
-dbt-spark==1.11.1
+dbt-core
+dbt-spark
 pysail==0.8.0
 # The client pysail 0.8.0 tests against.
 pyspark-client==4.3.0

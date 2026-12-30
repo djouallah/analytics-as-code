@@ -42,7 +42,7 @@ models:
     # _dimensions.yml and _marts.yml patch files sit directly under models/ so they document
     # and test whichever tree is enabled without being gated off.
     duckdb:
-      +enabled: "{{ target.type == 'duckdb' }}"
+      +enabled: "{{ target.type in ('duckdb', 'iceblood') }}"
       +database: "{{ 'iceberg_catalog' if target.name == 'v2' else target.database }}"
       dimensions:
         +materialized: table

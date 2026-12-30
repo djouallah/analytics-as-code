@@ -15,7 +15,7 @@ on:
   workflow_dispatch:
     inputs:
       dbt_version:
-        description: 'dbt engine for tests & SQL maintenance (v1 = Python dbt-core 1.12.5; v2 = Rust dbt v2.0.20 + DuckDB 2.0.1 + iceberg core_nightly)'
+        description: 'Stable dbt engine for tests & SQL maintenance (v1 = Python dbt-core; v2 = Rust Fusion)'
         type: choice
         default: v1
         options:
@@ -83,10 +83,10 @@ jobs:
       - name: Install dbt v1 & DuckDB
         if: env.DBT_VERSION == 'v1' || inputs.run_layout == true
         run: pip install -r dbt/requirements/duckdb.txt
-      - name: Install dbt v2 (Rust binary, DuckDB 2.0.1 + iceberg core_nightly)
+      - name: Install stable dbt v2 (Rust binary)
         if: env.DBT_VERSION == 'v2' && (env.RUN_TESTS == 'true' || env.RUN_MAINTAIN == 'true')
         run: |
-          curl -fsSL https://public.cdn.getdbt.com/fs/install/install.sh | sh -s -- --version 2.0.20
+          curl -fsSL https://public.cdn.getdbt.com/fs/install/install.sh | sh -s -- --update
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
           "$HOME/.local/bin/dbt" --version
       - name: Azure federated login

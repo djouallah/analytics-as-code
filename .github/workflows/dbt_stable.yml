@@ -1,0 +1,36 @@
+name: Stable dbt adapters
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  parse:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [duckdb, sail, velox, polars, fabricspark, dwh, iceblood, v2]
+    env:
+      FABRIC_WORKSPACE_ID: 00000000-0000-0000-0000-000000000001
+      FABRIC_LAKEHOUSE_ID: 00000000-0000-0000-0000-000000000002
+      FABRIC_DWH_SERVER: test.datawarehouse.fabric.microsoft.com
+      FABRIC_DWH_NAME: test
+      ONELAKE_ENDPOINT: https://example.invalid
+      ONELAKE_TOKEN: unused
+      WAREHOUSE_PATH: test/test
+      FILES_PATH: /tmp
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - if: matrix.target != 'v2'
+        run: |
+          pip install --upgrade -r dbt/requirements/${{ matrix.target }}.txt
+          pip check
+      - if: matrix.target == 'v2'
+        run: |
+          curl -fsSL https://public.cdn.getdbt.com/fs/install/install.sh | sh -s -- --update
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - run: |
+          dbt --version
+          dbt parse --profiles-dir dbt --project-dir dbt --target ${{ matrix.target == 'duckdb' && 'ci' || matrix.target }}

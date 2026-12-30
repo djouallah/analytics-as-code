@@ -6,6 +6,29 @@ iceberg_as_code:
     # DuckDB targets set `config_options` (not `settings`) for memory_limit (10GB, under the
     # 16 GB runner ceiling) and temp_directory (/tmp/duckdb_spill): dbt-duckdb reapplies
     # `settings` per cursor and DuckDB refuses to switch temp_directory after spilling.
+    iceblood_ci:
+      type: iceblood
+      folder: "{{ env_var('ICEBLOOD_CI_FOLDER') }}"
+      schema: mart
+      threads: 1
+      settings:
+        TimeZone: UTC
+
+    iceblood:
+      type: iceblood
+      database: onelake
+      schema: mart
+      threads: 1
+      settings:
+        TimeZone: UTC
+      attach:
+        - path: "{{ env_var('WAREHOUSE_PATH') }}"
+          alias: onelake
+          options:
+            uri: "{{ env_var('ONELAKE_ENDPOINT') }}"
+            token: "{{ env_var('ONELAKE_TOKEN') }}"
+            stage_create_tables: false
+
     ci:
       type: duckdb
       path: "{{ env_var('DBT_DUCKDB_PATH', ':memory:') }}"
@@ -147,6 +170,7 @@ iceberg_as_code:
     # Power BI Direct Lake (1.0x-2.3x less Direct Lake CU vs. writeHeavy).
     fabricspark:
       type: fabricspark
+      database: "{{ env_var('FABRIC_LAKEHOUSE_NAME', 'nem') }}"
       method: livy
       endpoint: https://api.fabric.microsoft.com/v1
       workspaceid: "{{ env_var('FABRIC_WORKSPACE_ID') }}"
@@ -180,7 +204,7 @@ iceberg_as_code:
       threads: "{{ env_var('DBT_THREADS', '4') | int(4) }}"
       retries: 1
 
-    # dbt v2 (Rust Fusion engine, v2.0.19+/v2.0.20, built-in DuckDB 2.0.1 ADBC driver) for
+    # dbt v2 (stable Rust Fusion engine with built-in DuckDB ADBC driver) for
     # standalone `dbt test` and pure-SQL table maintenance (`dbt run-operation maintain_tables`)
     # with zero Python packages. Loads the iceberg extension from core_nightly; on-run-start
     # attaches `iceberg_catalog` against the exact same OneLake Iceberg REST catalog.

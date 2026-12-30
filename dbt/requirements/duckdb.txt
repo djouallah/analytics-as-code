@@ -1,6 +1,5 @@
 # dbt + duckdb for build.yml, process_data.yml, and table_maintenance.yml (dbt_test).
-# Exact dbt pins: adapter overrides and macros/nothing_to_do.sql lean on dbt-duckdb internals.
 # duckdb>=2.0.0 tracks the newest stable 2.x release (policy: AGENTS.md "DuckDB version policy").
-dbt-core==1.12.5
-dbt-duckdb==1.11.0
+dbt-core
+dbt-duckdb
 duckdb>=2.0.0

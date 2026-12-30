@@ -3,7 +3,7 @@
 ## Quick Reference
 - **Stack:** dbt-duckdb + **LakeSail** (`sail` target via `dbt-spark` `method: session`,
   `pysail==0.8.0`) + **Spark + Gluten/Velox** (`velox` target via `dbt-spark` `method: session`,
-  `pyspark==4.1.1`) + **Polars** (`polars` target via `dbt-polars[iceberg]==0.6.1`,
+  `pyspark==4.1.1`) + **Polars** (`polars` target via `dbt-polars[iceberg]`,
   `polars>=2.2.0`), **OneLake Iceberg REST catalog** (Microsoft Fabric workspace
   `power`, lakehouse `nem` — its own lakehouse, separate from the sibling repo's `data`, because
   both repos write identically-named tables in `landing`/`mart`)
@@ -981,7 +981,7 @@ never been probed either.
   manifests)) renders `{{ nothing_to_do() }}`, and the incremental
   materialization (`dbt/macros/nothing_to_do.sql`) returns before any statement: no pre-hook,
   BEGIN, temp table, MERGE, post-hook or COMMIT. The materialization is dbt-duckdb 1.11.0's,
-  copied with one block added, so re-copy it when the `dbt-duckdb` pin moves.
+  copied with one block added, so check for upstream changes when testing stable adapters.
 - **Every file a model reads is a dbt source** (`dbt/models/sources.yml`, dbt-duckdb
   `external_location`), so the lineage graph shows it. `aemo.*` compiles to the fact model's
   `getvariable('…_paths')`, `duid_reference.*` to the file's path under `Files/csv/duid/`.
@@ -995,7 +995,7 @@ never been probed either.
 - Dev/prod targets attach the OneLake Iceberg REST catalog via `database: iceberg_catalog`
 
 ## DuckDB version policy
-Every dbt and duckdb-wasm version is pinned exactly; Python `duckdb` is `>=2.0.0` (latest stable release) end to end. Not pinned: GitHub Actions (by major tag), runner images, and transitive dependencies.
-- **DuckDB 2.0.1+ everywhere:** the Fabric notebook `run`, `process_data.yml`, `build.yml`, and `import_data.yml` all install `duckdb>=2.0.0` (dbt via `dbt/requirements/duckdb.txt`, pinning `dbt-core` and `dbt-duckdb` because adapter overrides and `nothing_to_do.sql` depend on internals). Row-replacing writes require DuckDB 2.0+. `front_end/parity` pins `@duckdb/node-api@2.0.1-r.1`.
+Use the latest stable dbt Core, adapters, Fusion and Iceblood on every target. Never pin these dependencies or use prereleases. Run `dbt_stable.yml` to check adapter compatibility. Keep duckdb-wasm pinned.
+- **DuckDB:** the Fabric notebook `run`, `process_data.yml`, `build.yml`, and `import_data.yml` all install `duckdb>=2.0.0`. Row-replacing writes require DuckDB 2.0+. `front_end/parity` pins `@duckdb/node-api@2.0.1-r.1`.
 - **Table maintenance (`catalog/maintain.py` and `maintain`/`v2` targets):** installs `iceberg` from `core_nightly` (`FORCE INSTALL iceberg FROM core_nightly`) so `iceberg_expire_snapshots` deletes freed files. Normal dbt runs use the release `iceberg` extension.
 - **Browser DuckDB-WASM (`@duckdb/duckdb-wasm@1.33.1-dev129.0`, DuckDB 2.0.1, `next` dist-tag):** pinned in both GitHub Pages and the Iceberg Fabric app (do not use npm `latest`, which points at `1.33.1-dev57.0` with broken OPFS). Uses `registerFileHandle` + `BROWSER_FSACCESS` for in-place OPFS attach (plain filename, never `opfs://`). Runs **single-threaded (`base` bundle) on purpose**: `threads` requires cross-origin isolation (which breaks Fabric's SSO popup) and cannot pass OPFS handles to pthreads. Keep the self-unregistering `coi-serviceworker.js` kill switch in the Pages deploy repo.

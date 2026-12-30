@@ -21,5 +21,5 @@ Live-verified limitations encountered while building and running `analytics-as-c
 ## C. Open-Format, Adapter & Engine Ecosystem Gaps
 - **Apache Ossie (`0.2.0.dev0` vs `0.3.0.dev0`):** Power BI–specific properties (`bothDirections`, `formatString`, `isHidden`, Direct Lake partitions) still rely on `POWER_BI` extensions and DAX measures. This repo stays on `0.2.0.dev0` (`custom_extensions`) because Fabric Semantic Views preview rejects `0.3.0.dev0` (`nonportable_extensions`).
 - **DuckDB Iceberg:** `duckdb/duckdb-iceberg#1606` (`write.parquet.row-groups-per-file` is a no-op; size-only rotation); `duckdb/duckdb-iceberg#1842` (orphan file removal not yet supported on Azure/OneLake).
-- **`dbt-fabricspark`:** Does not declare `dbt-spark` as a dependency; `1.13.5` breaks profiles omitting `database` (pin `1.13.4`); runs `OPTIMIZE` automatically unless `DBT_FABRICSPARK_SKIP_OPTIMIZE=true`.
+- **`dbt-fabricspark`:** Install `dbt-spark` explicitly and set `database` to the lakehouse name. Set `DBT_FABRICSPARK_SKIP_OPTIMIZE=true` to prevent automatic `OPTIMIZE`.
 - **Polars / dbt v2 Fusion:** `dbt-labs/dbt#17509`, `datamindedbe/dbt-polars#82`, `pola-rs/polars#31599`.

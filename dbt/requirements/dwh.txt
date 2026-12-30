@@ -3,4 +3,5 @@
 #
 # dbt-fabric uses mssql-python (pure-Python TDS driver): no ODBC driver (msodbcsql18/unixODBC)
 # needs to be installed, and profiles.yml needs no `driver:` or `port:`.
+dbt-core
 dbt-fabric
