@@ -9,7 +9,7 @@ name: Process Data
 #     returned fewer than download_limit new daily files
 # so the cadence is a choice of freshness, not of cost.
 #
-# Runs hourly on GitHub Actions using LakeSail (`sail` by default; `duckdb`, `iceblood`, `velox`, or
+# Runs hourly on GitHub Actions using Iceblood (`iceblood` by default; `duckdb`, `sail`, `velox`, or
 # `polars` selectable on dispatch). File download (`ingestion/ingest.py`) is engine-neutral
 # (obstore + pyarrow + python-calamine, no DuckDB); the chosen dbt engine then runs landing
 # and mart transformations against the same OneLake Iceberg tables.
@@ -42,11 +42,11 @@ on:
       engine:
         description: 'Transformation engine (ingestion is engine-neutral via ingestion/ingest.py)'
         type: choice
-        default: sail
+        default: iceblood
         options:
+          - iceblood
           - sail
           - duckdb
-          - iceblood
           - velox
           - polars
 
@@ -93,7 +93,7 @@ jobs:
       download_limit: ${{ inputs.download_limit || '200' }}
       # Files turned into fact rows per feed per run (read by the fact models' pre-hooks).
       process_limit: ${{ inputs.process_limit || '300' }}
-      ENGINE: ${{ inputs.engine || 'sail' }}
+      ENGINE: ${{ inputs.engine || 'iceblood' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

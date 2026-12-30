@@ -9,7 +9,7 @@ AI-written analytics stack over Australian electricity market (AEMO) data — a 
 Every stage hands off an open format, so engines are interchangeable:
 
 1. **Ingestion ([`ingestion/`](ingestion/)):** engine-neutral Python (`obstore`, `pyarrow`, `python-calamine`) downloads AEMO feeds and reference files into object storage and writes a **Parquet log** (`csv_archive_log.parquet`).
-2. **Transformation (`dbt run`):** reads the Parquet log + archived files and writes `landing` and `mart` **Iceberg** tables. Process Data defaults to **LakeSail**. Manual runs can also select **Iceblood**, **Spark + Gluten/Velox**, **Polars**, or **DuckDB**.
+2. **Transformation (`dbt run`):** reads the Parquet log + archived files and writes `landing` and `mart` **Iceberg** tables. Process Data defaults to **Iceblood**. Manual runs can also select **LakeSail**, **Spark + Gluten/Velox**, **Polars**, or **DuckDB**.
 3. **Tests (`dbt test`):** validate the **Iceberg** tables (and Parquet log), independent of the transformation engine — data integrity and business logic, the contract a human reviews.
 4. **Apache Ossie → Semantic Model:** one [Apache Ossie](https://github.com/apache/ossie) definition ([`semantic_model/ossie.yaml`](semantic_model/ossie.yaml)) over the tested **Iceberg** `mart` tables — relationships and DAX measures — published to a Power BI Direct Lake **Semantic Model**.
 5. **BI, apps & data agents consume the semantic model:**

@@ -1,6 +1,6 @@
 # Analytics as Code — Project Specification (`spec.md`)
 
-Use latest stable dbt Core, adapters, Fusion and Iceblood without version pins. Iceblood shares the DuckDB SQL models and must pass isolated CI parity before manual dispatch. Sail remains the hourly default.
+Use latest stable dbt Core, adapters, Fusion and Iceblood without version pins. Iceblood shares the DuckDB SQL models and is the default for hourly and manual Process Data runs. Verify engine changes with isolated CI parity before rollout.
 
 ## 1. What I Have
 - Volatile public Australian Energy Market Operator (AEMO) feeds on `nemweb.com.au` and GitHub (`djouallah/aemo_data`):
