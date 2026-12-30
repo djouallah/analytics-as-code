@@ -3,7 +3,7 @@
     {% do store_raw_result('main', message='nothing to do', code='SKIP', rows_affected=0) %}
     {{ return({'relations': [this.incorporate(type='table')]}) }}
   {% endif %}
-  {{ return(dbt_iceblood.materialization_incremental_iceblood()) }}
+  {{ return(dbt.materialization_incremental_iceblood()) }}
 {% endmaterialization %}
 
 {# Iceblood's default merge updates every match. Use the models' explicit clauses instead. #}
