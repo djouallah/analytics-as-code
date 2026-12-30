@@ -9,7 +9,7 @@ name: Process Data
 #     returned fewer than download_limit new daily files
 # so the cadence is a choice of freshness, not of cost.
 #
-# Runs hourly on GitHub Actions using LakeSail (`sail` by default; `duckdb`, `velox`, or
+# Runs hourly on GitHub Actions using LakeSail (`sail` by default; `duckdb`, `iceblood`, `velox`, or
 # `polars` selectable on dispatch). File download (`ingestion/ingest.py`) is engine-neutral
 # (obstore + pyarrow + python-calamine, no DuckDB); the chosen dbt engine then runs landing
 # and mart transformations against the same OneLake Iceberg tables.
@@ -46,6 +46,7 @@ on:
         options:
           - sail
           - duckdb
+          - iceblood
           - velox
           - polars
 
@@ -107,6 +108,9 @@ jobs:
       - name: Install DuckDB packages
         if: env.ENGINE == 'duckdb' || (github.event_name == 'workflow_dispatch' && (inputs.rebuild != '' || inputs.correct_loads))
         run: pip install --upgrade -r dbt/requirements/duckdb.txt
+      - name: Install stable Iceblood packages
+        if: env.ENGINE == 'iceblood'
+        run: pip install --upgrade -r dbt/requirements/iceblood.txt
       - name: Install Sail packages
         if: env.ENGINE == 'sail'
         run: pip install --upgrade -r dbt/requirements/sail.txt
@@ -186,6 +190,20 @@ jobs:
         run: >-
           dbt ${{ inputs.debug && '--debug' || '' }} run --target prod --project-dir dbt --profiles-dir dbt --select tag:powerbi
           ${{ inputs.backfill_rooftop && '--vars "{backfill_rooftop: true}"' || '' }}
+      - name: Process landing and Power BI tables (Iceblood)
+        if: env.ENGINE == 'iceblood'
+        env:
+          AZURE_STORAGE_ACCOUNT: onelake
+          AZURE_STORAGE_ENDPOINT: https://onelake.blob.fabric.microsoft.com
+        run: |
+          run_iceblood() {
+            ONELAKE_TOKEN=$(az account get-access-token --resource https://storage.azure.com/ --query accessToken -o tsv)
+            echo "::add-mask::$ONELAKE_TOKEN"
+            export ONELAKE_TOKEN AZURE_STORAGE_TOKEN="$ONELAKE_TOKEN"
+            dbt ${{ inputs.debug && '--debug' || '' }} run --target iceblood --project-dir dbt --profiles-dir dbt "$@"
+          }
+          run_iceblood --exclude tag:powerbi
+          run_iceblood --select tag:powerbi ${{ inputs.backfill_rooftop && '--vars "{backfill_rooftop: true}"' || '' }}
       - name: Process data (Sail)
         if: env.ENGINE == 'sail'
         run: python dbt/runners/run_sail.py ${{ inputs.debug && '--debug' || '' }} run --exclude tag:powerbi

@@ -11,7 +11,8 @@ The entire analytics stack — ingestion, transformation, storage, semantic mode
 | *AEMO & GitHub* | | *plain Python (`obstore`, `pyarrow`), Parquet log* | | *DuckDB, Sail, Velox, Polars, or Fabric Spark → OneLake Iceberg* | | *one Apache Ossie model (`ossie.yaml`): tables, relationships, DAX measures* | | *one page on 3 hosts + Power BI & AI agents* |
 
 - **Ingestion (`ingestion/ingest.py`)** — engine-neutral Python (`obstore`, `pyarrow`, `python-calamine`). Downloads AEMO feeds and reference files into OneLake `Files/csv/` and maintains the durable Parquet archive log (`Files/csv_archive_log.parquet`).
-- **Transformation (`dbt/`)** — swappable SQL engines writing the exact same `landing` and `mart` OneLake Iceberg tables: **LakeSail** (`sail`, hourly default on GitHub Actions), **DuckDB 2.0.1** (`prod`/`ci`), **Spark + Gluten/Velox** (`velox`), **Polars** (`polars`), and managed **Fabric Spark** (`fabricspark` via Livy).
+- **Transformation (`dbt/`)** — swappable SQL engines: **LakeSail** (`sail`, hourly default on GitHub Actions), **DuckDB** (`prod`/`ci`), **Iceblood** (`iceblood`/`iceblood_ci`), **Spark + Gluten/Velox** (`velox`), **Polars** (`polars`), and managed **Fabric Spark** (`fabricspark` via Livy).
+- **Stable adapter checks.** Dispatch `dbt_stable.yml` to resolve the latest stable dbt and Iceblood packages, parse each adapter independently, and compare Iceblood with DuckDB on a runner-local archive. No OneLake credentials are used. The job checks a first load, replay and a new daily file with changed registration data, then runs both dbt test suites. The watermark compares filenames per model, not wall-clock commit times. Aggregate comparisons allow floating-point summation noise and one unit of decimal rounding (0.0001, or 0.001 for regional totals of rounded farm values). All other rows compare exactly.
 - **Iceberg REST catalog** — the single persistent layer. All warehouse state lives here as Iceberg tables alongside the archived raw CSVs in object storage.
 - **Fabric pipelines + GitHub Actions** — zero-secret OIDC schedulers: GitHub Actions run hourly `process_data.yml` (default `sail`), `build.yml` (CI + page deploy), `import_data.yml` (`.duckdb` export), daily `table_maintenance.yml` (21:15 UTC compaction + snapshot expiry, then `dbt test`), and dispatchable `deploy_fabric.yml` / `deploy_model.yml`; Fabric runs `run_pipeline` (hourly load + 21:00 UTC maintenance) and `test_pipeline` (daily 21:15 UTC `dbt test` → gated semantic model refresh).
 - **One semantic model** — [Apache Ossie](https://github.com/apache/ossie) (`semantic_model/ossie.yaml`, `0.2.0.dev0`) over the Iceberg `mart` tables, with DAX measures. Every client reads through it.
@@ -77,11 +78,11 @@ See [front_end/README.md](../front_end/README.md) for the client comparison tabl
 │   │   ├── spark/        #   Spark SQL models shared by Sail, Velox & Fabric Spark (24 models)
 │   │   └── polars/       #   Polars SQL models (24 models)
 │   ├── runners/          #   run_sail.py, run_velox.py, run_polars.py
-│   ├── requirements/     #   duckdb.txt, sail.txt, velox.txt, polars.txt, fabricspark.txt, dwh.txt
+│   ├── requirements/     #   duckdb.txt, iceblood.txt, sail.txt, velox.txt, polars.txt, fabricspark.txt, dwh.txt
 │   ├── macros/           #   Iceberg/adapter overrides, pending-files, date-bounds, maintain_tables
 │   ├── tests/            #   Data integrity & business-logic assertions
 │   ├── dbt_project.yml
-│   └── profiles.yml      #   ci / dev / prod / sail / velox / polars / fabricspark / dwh / v2 / maintain
+│   └── profiles.yml      #   ci / dev / prod / iceblood / iceblood_ci / sail / velox / polars / fabricspark / dwh / v2 / maintain
 ├── catalog/              # OneLake Iceberg ops (maintain.py, rebuild_table.py, check_parquet_layout.py)
 ├── fabric/               # Fabric deploy orchestrator (deploy.py) & items/ (lakehouse, notebook, pipelines)
 ├── semantic_model/       # Apache Ossie model (ossie.yaml) + dax-sql/Power BI scripts/

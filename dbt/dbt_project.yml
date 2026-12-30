@@ -15,7 +15,7 @@ clean-targets:
 # first spill. Guarded off the ci target, which runs plain in-memory DuckDB with no
 # azure extension.
 on-run-start:
-  # dev, prod, sail, velox and polars write the shared catalog: without FILES_PATH the archive
+  # dev, prod, iceblood, sail, velox and polars write the shared catalog: without FILES_PATH the archive
   # would default to local /tmp. Hooks return empty string when inactive (dbt-polars rejects
   # any non-empty SQL hook, even SELECT 1).
   - "{% if execute and target.name != 'ci' and flags.WHICH in ('run', 'build', 'retry') and not env_var('FILES_PATH', '') %}{{ exceptions.raise_compiler_error('FILES_PATH is not set: the ' ~ target.name ~ ' target writes the shared catalog and needs the OneLake Files path of its CSV archive (see AGENTS.md, Auth)') }}{% endif %}"
