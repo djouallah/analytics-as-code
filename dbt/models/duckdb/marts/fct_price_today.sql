@@ -74,7 +74,6 @@ WITH price_staging AS (
   SELECT *
   FROM read_csv(
     {{ archive_source('aemo', 'dispatchis_price') }},
-    {% if target.type == 'iceblood' %}parallel = false, delim = ',',{% endif %}
     skip = 1,
     header = 0,
     all_varchar = 1,
@@ -82,7 +81,6 @@ WITH price_staging AS (
       {%- for name, type in csv_cols %}
       '{{ name }}': '{{ type }}'{{ "," if not loop.last }}
       {%- endfor %}
-      {{ iceblood_padding(csv_cols | length) }}
     },
     filename = 1,
     null_padding = true,

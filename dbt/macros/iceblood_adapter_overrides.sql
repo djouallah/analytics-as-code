@@ -39,10 +39,3 @@
   {% endif %}
   {{ return("'" ~ location.replace('{name}', name).replace("'", "''") ~ "'") }}
 {%- endmacro %}
-
-{# AEMO files mix record types. Iceblood needs space for the widest row. #}
-{% macro iceblood_padding(width) -%}
-  {% if target.type == 'iceblood' %}
-    {% for i in range(width, 130) %}, 'pad_{{ i }}': 'VARCHAR'{% endfor %}
-  {% endif %}
-{%- endmacro %}

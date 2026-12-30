@@ -44,7 +44,6 @@ WITH rooftop_staging AS (
   SELECT *
   FROM read_csv(
     {{ archive_source('aemo', 'rooftop_pv_actual') }},
-    {% if target.type == 'iceblood' %}parallel = false, delim = ',',{% endif %}
     skip = 1,
     header = 0,
     all_varchar = 1,
@@ -52,7 +51,6 @@ WITH rooftop_staging AS (
       'I': 'VARCHAR', 'ROOFTOP': 'VARCHAR', 'REC': 'VARCHAR', 'VERSION': 'VARCHAR',
       'INTERVAL_DATETIME': 'VARCHAR', 'REGIONID': 'VARCHAR', 'POWER': 'VARCHAR',
       'col8': 'VARCHAR', 'TYPE': 'VARCHAR', 'col10': 'VARCHAR'
-      {{ iceblood_padding(10) }}
     },
     filename = 1,
     null_padding = true,
