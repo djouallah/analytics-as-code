@@ -14,65 +14,15 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
-      - uses: azure/login@v2
-        with:
-          client-id: ${{ vars.AZURE_CLIENT_ID }}
-          tenant-id: ${{ vars.AZURE_TENANT_ID }}
-          allow-no-subscriptions: true
-      - name: Download the file
+      - name: Compaction property, set twice
         run: |
-          TOKEN=$(az account get-access-token --resource https://storage.azure.com/ --query accessToken -o tsv)
-          echo "::add-mask::$TOKEN"
-          curl -fsS -D - -o /tmp/f.parquet -H "Authorization: Bearer $TOKEN" -H "x-ms-version: 2023-11-03" \
-            "https://onelake.dfs.fabric.microsoft.com/${{ vars.WS_ID }}/${{ vars.LH_ID }}/Tables/mart/fct_summary/data/$FILE" \
-            | grep -i -E 'HTTP|last-modified|content-length'
-          ls -l /tmp/f.parquet
-      - name: Compaction over the network, per version
-        run: |
-          pip install -q boto3 'moto[server]'
-          nohup moto_server -H 127.0.0.1 -p 9000 > /tmp/moto.log 2>&1 &
-          sleep 5
-          export AWS_ENDPOINT_URL=http://127.0.0.1:9000 AWS_ACCESS_KEY_ID=testuser AWS_SECRET_ACCESS_KEY=testpassword AWS_REGION=us-east-1
-          TOKEN=$(az account get-access-token --resource https://storage.azure.com/ --query accessToken -o tsv)
-          echo "::add-mask::$TOKEN"
-          export AZURE_STORAGE_TOKEN="$TOKEN" AZURE_STORAGE_ACCOUNT=onelake AZURE_STORAGE_ENDPOINT=https://onelake.blob.fabric.microsoft.com
-          export LIVE="abfss://${{ vars.WS_ID }}@onelake.dfs.fabric.microsoft.com/${{ vars.LH_ID }}/Tables/mart/fct_summary/data/$FILE"
-          for v in 0.4.2 0.5.1; do python -m venv /tmp/v$v && /tmp/v$v/bin/pip install -q --disable-pip-version-check iceblood==$v pyarrow; done
-          cat > /tmp/repro.py <<'PY'
-          import glob, tempfile, boto3, iceblood
-
-          s3 = boto3.client("s3")
-          if not s3.list_buckets()["Buckets"]: s3.create_bucket(Bucket="bucket")
-          src = tempfile.mkdtemp()
-          lake = iceblood.connect(src)
-          lake.sql("CREATE SCHEMA s")
-          lake.sql("""CREATE TABLE s.t AS SELECT
-            DATE '2026-12-01' + CAST(i // 200000 AS INT) AS date,
-            CAST(i // 500 % 288 AS INT) AS time,
-            'UNIT' || (i % 500) AS duid,
-            CAST(hash(i) % 1000000 / 1000.0 AS DECIMAL(18,4)) AS mw,
-            CAST(hash(i // 500) % 90000 / 100.0 AS DECIMAL(18,4)) AS price
-            FROM range(3000000) t(i)""")
-          file = glob.glob(src + "/**/*.parquet", recursive=True)[0]
-          local = tempfile.mkdtemp()
-          for i in range(5):
-              s3.upload_file(file, "bucket", f"in/{i}.parquet")
-              open(f"{local}/{i}.parquet", "wb").write(open(file, "rb").read())
-
-          print(lake.sql("SELECT version()").fetchall()[0][0])
-          for where, props in ((local, ""), ("s3://bucket/in", ""), ("s3://bucket/in", "1048576")):
-              lake = iceblood.connect(tempfile.mkdtemp())
-              lake.sql("CREATE SCHEMA s")
-              lake.sql(f"CREATE TABLE s.t AS SELECT * FROM read_parquet('{file}') LIMIT 0")
-              if props: lake.sql(f"ALTER TABLE s.t SET TBLPROPERTIES ('write.parquet.row-group-limit' = '{props}')")
-              lake.sql(f"CALL system.add_files(table => 's.t', source_table => '`parquet`.`{where}`')")
-              try:
-                  lake.sql("CALL system.rewrite_data_files(table => 's.t', options => map('rewrite-all', 'true'))")
-                  print(where[:5], props, "OK", lake.sql("SELECT count(*) FROM s.t").fetchall(), flush=True)
-              except Exception as e:
-                  print(where[:5], props, "FAILED", e, flush=True)
-          for q in ("SHOW TBLPROPERTIES s.t", "SELECT * FROM iceberg_table_properties('s.t')", "SELECT * FROM iceberg_table_properties(s.t)", "SHOW CREATE TABLE s.t"):
-              try: print('PROPS', q, str(lake.sql(q).fetchall())[:700])
-              except Exception as e: print('PROPS', q, 'no', str(e)[:120])
+          pip install -q iceblood pyarrow
+          python - <<'PY'
+          import glob, tempfile, iceblood
+          d = tempfile.mkdtemp(); lake = iceblood.connect(d)
+          lake.sql("CREATE SCHEMA s"); lake.sql("CREATE TABLE s.t AS SELECT 1 AS i")
+          n = lambda: len(glob.glob(d + "/**/*.metadata.json", recursive=True))
+          print("start", n())
+          for i in range(3):
+              lake.sql("ALTER TABLE s.t SET TBLPROPERTIES ('write.parquet.row-group-limit' = '1048576')"); print("after set", i + 1, n())
           PY
-          for v in 0.4.2 0.5.1; do /tmp/v$v/bin/pip install -q --disable-pip-version-check boto3; /tmp/v$v/bin/python /tmp/repro.py || true; done
