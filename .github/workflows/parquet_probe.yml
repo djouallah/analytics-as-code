@@ -37,51 +37,37 @@ jobs:
           echo "::add-mask::$TOKEN"
           export AZURE_STORAGE_TOKEN="$TOKEN" AZURE_STORAGE_ACCOUNT=onelake AZURE_STORAGE_ENDPOINT=https://onelake.blob.fabric.microsoft.com
           export LIVE="abfss://${{ vars.WS_ID }}@onelake.dfs.fabric.microsoft.com/${{ vars.LH_ID }}/Tables/mart/fct_summary/data/$FILE"
-          for v in 0.4.2 0.5.0 0.5.1; do python -m venv /tmp/v$v && /tmp/v$v/bin/pip install -q --disable-pip-version-check iceblood==$v pyarrow; done
-          cat > /tmp/make.py <<'PY'
-          import glob, iceblood
-          lake = iceblood.connect('/tmp/src')
-          lake.sql('CREATE SCHEMA IF NOT EXISTS s')
-          lake.sql("""CREATE TABLE s.t AS SELECT DATE '2026-12-01' + CAST(i // 200000 AS INT) AS date, CAST(i // 500 % 288 AS INT) AS time,
-            'UNIT' || (i % 500) AS duid, CAST(hash(i) % 1000000 / 1000.0 AS DECIMAL(18,4)) AS mw,
-            CAST(hash(i // 500) % 90000 / 100.0 AS DECIMAL(18,4)) AS price,
-            TIMESTAMPTZ '2026-12-01 00:00:00+00' + to_seconds(CAST(hash(i) % 2000000 AS BIGINT)) AS cutoff
-            FROM range(3000000) t(i)""")
-          print(glob.glob('/tmp/src/**/*.parquet', recursive=True))
-          PY
-          /tmp/v0.5.1/bin/python /tmp/make.py
-          cat > /tmp/put.py <<'PY'
-          import glob, boto3
-          s = boto3.client('s3'); s.create_bucket(Bucket='bucket')
-          for src, n in ((glob.glob('/tmp/src/**/*.parquet', recursive=True)[0], 'made'), ('/tmp/f.parquet', 'prod')):
-              for i in range(5): s.upload_file(src, 'bucket', f'{n}/{i}.parquet')
-              s.upload_file(src, 'bucket', f'{n}1/0.parquet')
-          PY
-          python /tmp/put.py
+          for v in 0.4.2 0.5.1; do python -m venv /tmp/v$v && /tmp/v$v/bin/pip install -q --disable-pip-version-check iceblood==$v pyarrow; done
+          python -c "import boto3; boto3.client('s3').create_bucket(Bucket='bucket')"
           cat > /tmp/repro.py <<'PY'
-          import os, tempfile, iceblood
-          print('####', iceblood.connect(tempfile.mkdtemp()).sql('SELECT version()').fetchall()[0][0], flush=True)
-          def go(label, one, where):
-              lake = iceblood.connect(tempfile.mkdtemp())
-              step = 'create'
-              try:
-                  lake.sql('CREATE SCHEMA IF NOT EXISTS s')
-                  lake.sql(f"CREATE TABLE s.t AS SELECT * FROM read_parquet('{one}') LIMIT 0")
-                  step = 'add_files'
-                  lake.sql(f"CALL system.add_files(table => 's.t', source_table => '`parquet`.`{where}`')")
-                  step = 'full read'
-                  n = lake.sql('SELECT count(*), sum(hash(t)) FROM s.t t').fetchall()
-                  step = 'rewrite'
-                  r = lake.sql("CALL system.rewrite_data_files(table => 's.t', options => map('target-file-size-bytes', '134217728', 'min-input-files', '1', 'rewrite-all', 'true'))").fetchall()
-                  step = 'read after'
-                  print(label, 'OK', r, 'same rows', lake.sql('SELECT count(*), sum(hash(t)) FROM s.t t').fetchall() == n, flush=True)
-              except Exception as e:
-                  print(label, 'FAILED at', step, type(e).__name__, str(e)[-260:], flush=True)
-          go('prod file, local        ', '/tmp/f.parquet', '/tmp/f.parquet')
-          go('prod file, onelake      ', os.environ['LIVE'], os.environ['LIVE'])
-          go('prod file x1, s3        ', 's3://bucket/prod1/0.parquet', 's3://bucket/prod1')
-          go('prod file x5, s3        ', 's3://bucket/prod/0.parquet', 's3://bucket/prod')
-          go('synthetic x1, s3        ', 's3://bucket/made1/0.parquet', 's3://bucket/made1')
-          go('synthetic x5, s3        ', 's3://bucket/made/0.parquet', 's3://bucket/made')
+          import subprocess, sys, tempfile, iceblood
+          d = tempfile.mkdtemp()
+          lake = iceblood.connect(d)
+          lake.sql("CREATE SCHEMA s")
+          lake.sql("""CREATE TABLE s.src AS
+            SELECT i AS id, hash(i) % 1000000 AS a, 'U' || (i % 500) AS t FROM range(3000000) r(i)""")
+          for i in range(5):
+              lake.sql(f"COPY (SELECT * FROM s.src) TO 's3://bucket/{sys.argv[1]}/{i}.parquet' (FORMAT parquet)")
+          def go(label, prop=None, one=False):
+              t = 's.t' + str(abs(hash(label)))
+              lake.sql(f"CREATE TABLE {t} (id BIGINT, a BIGINT, t VARCHAR)")
+              if prop: lake.sql(f"ALTER TABLE {t} SET TBLPROPERTIES ('write.parquet.row-group-limit' = '{prop}')")
+              src = f"s3://bucket/{sys.argv[1]}" + ('/0.parquet' if one else '')
+              lake.sql(f"CALL system.add_files(table => '{t}', source_table => '`parquet`.`{src}`')")
+              try: print(label, 'OK', lake.sql(f"CALL system.rewrite_data_files(table => '{t}', options => map('rewrite-all', 'true'))").fetchall(), lake.sql(f'SELECT count(*), count(DISTINCT id) FROM {t}').fetchall(), lake.sql(f"SHOW TBLPROPERTIES {t}").fetchall() if prop else '', flush=True)
+              except Exception as e: print(label, 'FAILED', str(e)[-150:], flush=True)
+          print('####', lake.sql('SELECT version()').fetchall()[0][0])
+          go('5 files'); go('1 file', one=True); go('5 files, limit 262144', '262144'); go('5 files, limit 1048576', '1048576')
           PY
-          for v in 0.4.2 0.5.0 0.5.1; do /tmp/v$v/bin/python /tmp/repro.py || true; done
+          for v in 0.4.2 0.5.1; do /tmp/v$v/bin/python /tmp/repro.py v$v || true; done
+          cat > /tmp/live.py <<'PY'
+          import os, tempfile, iceblood
+          lake = iceblood.connect(tempfile.mkdtemp()); lake.sql('CREATE SCHEMA s'); u = os.environ['LIVE']
+          for prop in ('262144', '1048576'):
+              lake.sql(f"CREATE TABLE s.t{prop} AS SELECT * FROM read_parquet('{u}') LIMIT 0")
+              lake.sql(f"ALTER TABLE s.t{prop} SET TBLPROPERTIES ('write.parquet.row-group-limit' = '{prop}')")
+              lake.sql(f"CALL system.add_files(table => 's.t{prop}', source_table => '`parquet`.`{u}`')")
+              try: print('onelake file, limit', prop, 'OK', lake.sql(f"CALL system.rewrite_data_files(table => 's.t{prop}', options => map('rewrite-all', 'true'))").fetchall(), lake.sql(f'SELECT count(*) FROM s.t{prop}').fetchall(), flush=True)
+              except Exception as e: print('onelake file, limit', prop, 'FAILED', str(e)[-150:], flush=True)
+          PY
+          /tmp/v0.5.1/bin/python /tmp/live.py
