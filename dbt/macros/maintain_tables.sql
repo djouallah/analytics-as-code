@@ -53,6 +53,11 @@
   {%- for tbl in todo -%}
     {%- set t0 = modules.datetime.datetime.now() -%}
     {%- if target.type == 'iceblood' -%}
+      {#-- Until nicosuave/iceblood#2296 is fixed: compaction that copies column chunks fails on
+           files in an object store. A table with this property is encoded in full instead. --#}
+      {%- do run_query(
+        "ALTER TABLE " ~ tbl ~ " SET TBLPROPERTIES ('write.parquet.row-group-limit' = '1048576')"
+      ) -%}
       {%- do run_query(
         "CALL system.rewrite_data_files(table => '" ~ tbl ~ "', options => map("
         ~ "'target-file-size-bytes', '" ~ target_bytes ~ "', 'min-input-files', '" ~ (min_input_files | int) ~ "'))"
