@@ -27,96 +27,60 @@ jobs:
             "https://onelake.dfs.fabric.microsoft.com/${{ vars.WS_ID }}/${{ vars.LH_ID }}/Tables/mart/fct_summary/data/$FILE" \
             | grep -i -E 'HTTP|last-modified|content-length'
           ls -l /tmp/f.parquet
-      - run: pip install -q pyarrow 'duckdb>=2.0.0'
-      - name: What is in the file
+      - name: Compaction over the network, per version
         run: |
-          cat > /tmp/dump.py <<'PY'
-          import struct, sys
-          import duckdb, pyarrow.parquet as pq
-          class C:
-              def __init__(s, b): s.b, s.p = b, 0
-              def u8(s): s.p += 1; return s.b[s.p-1]
-              def uv(s):
-                  r = sh = 0
-                  while True:
-                      x = s.u8(); r |= (x & 127) << sh; sh += 7
-                      if x < 128: return r
-              def zz(s): n = s.uv(); return (n >> 1) ^ -(n & 1)
-              def val(s, t):
-                  if t in (1, 2): return t == 1
-                  if t == 3: return s.u8()
-                  if t in (4, 5, 6): return s.zz()
-                  if t == 7: s.p += 8; return struct.unpack('<d', s.b[s.p-8:s.p])[0]
-                  if t == 8: n = s.uv(); s.p += n; return s.b[s.p-n:s.p]
-                  if t in (9, 10):
-                      h = s.u8(); n, e = h >> 4, h & 15
-                      if n == 15: n = s.uv()
-                      return ('list', e, [s.u8() == 1 if e in (1, 2) else s.val(e) for _ in range(n)])
-                  if t == 12: return s.struct()
-                  raise ValueError(f'thrift type {t} at {s.p}')
-              def struct(s):
-                  o, last = {}, 0
-                  while True:
-                      h = s.u8()
-                      if h == 0: return o
-                      last = last + (h >> 4) if h >> 4 else s.zz()
-                      o[last] = s.val(h & 15)
-          def elems(v): return [(k, x[1], len(x[2])) for k, x in v.items() if isinstance(x, tuple)]
-          b = open(sys.argv[1], 'rb').read()
-          n = struct.unpack('<I', b[-8:-4])[0]
-          f = C(b[-8-n:-8]).struct()
-          print('size', len(b), 'created_by', f.get(6), 'rows', f[3], 'row groups', [g[3] for g in f[4][2]])
-          print('key/values', [k[1] for k in f.get(5, ('', 0, []))[2]])
-          for gi, g in enumerate(f[4][2]):
-              for ch in g[1][2]:
-                  name = b'.'.join(ch[3][3][2]).decode()
-                  oi, ci = (ch.get(4), ch.get(5)), (ch.get(6), ch.get(7))
-                  line = f'rg{gi} {name}: type {ch[3][1]} enc {ch[3][2][2]} codec {ch[3][4]} offset_index {oi} column_index {ci}'
-                  for what, (at, ln) in (('OI', oi), ('CI', ci)):
-                      if at is None: continue
-                      raw = b[at:at+ln]
-                      c = C(raw)
-                      try: v = c.struct(); line += f'\n    {what} ok used {c.p}/{ln} lists(field, elem type, count) {elems(v)}'
-                      except Exception as e: line += f'\n    {what} BAD {type(e).__name__} {e} at {c.p}/{ln}'
-                      line += f'\n      {raw[:160].hex()}'
-                  if gi == 0 or 'BAD' in line: print(line)
-          t = pq.read_table(sys.argv[1]); print('pyarrow reads', t.num_rows); print(t.schema.remove_metadata())
-          print('duckdb', duckdb.__version__, duckdb.sql(f"SELECT count(*), sum(hash(f)) FROM '{sys.argv[1]}' f").fetchall())
-          PY
-          python /tmp/dump.py /tmp/f.parquet
-      - name: Compaction of local copies, per version
-        if: ${{ !cancelled() }}
-        run: |
+          docker run -d --name minio -p 9000:9000 -e MINIO_ROOT_USER=testuser -e MINIO_ROOT_PASSWORD=testpassword minio/minio server /data
+          pip install -q boto3
+          export AWS_ENDPOINT_URL=http://127.0.0.1:9000 AWS_ACCESS_KEY_ID=testuser AWS_SECRET_ACCESS_KEY=testpassword AWS_REGION=us-east-1
+          TOKEN=$(az account get-access-token --resource https://storage.azure.com/ --query accessToken -o tsv)
+          echo "::add-mask::$TOKEN"
+          export AZURE_STORAGE_TOKEN="$TOKEN" AZURE_STORAGE_ACCOUNT=onelake AZURE_STORAGE_ENDPOINT=https://onelake.blob.fabric.microsoft.com
+          export LIVE="abfss://${{ vars.WS_ID }}@onelake.dfs.fabric.microsoft.com/${{ vars.LH_ID }}/Tables/mart/fct_summary/data/$FILE"
+          for v in 0.4.2 0.5.0 0.5.1; do python -m venv /tmp/v$v && /tmp/v$v/bin/pip install -q --disable-pip-version-check iceblood==$v pyarrow; done
           cat > /tmp/make.py <<'PY'
-          import duckdb
-          duckdb.sql("""COPY (SELECT DATE '2026-12-31' + CAST(i // 50000 AS INT) AS date, CAST(i % 288 AS INT) AS time,
-            'UNIT' || (i % 500) AS DUID, CAST(i % 997 / 10.0 AS DECIMAL(18,4)) AS mw, CAST(i % 97 AS DOUBLE) AS price
-            FROM range(150000) t(i)) TO '/tmp/duck.parquet' (FORMAT parquet)""")
+          import glob, iceblood
+          lake = iceblood.connect('/tmp/src')
+          lake.sql('CREATE SCHEMA IF NOT EXISTS s')
+          lake.sql("""CREATE TABLE s.t AS SELECT DATE '2026-12-01' + CAST(i // 200000 AS INT) AS date, CAST(i // 500 % 288 AS INT) AS time,
+            'UNIT' || (i % 500) AS duid, CAST(hash(i) % 1000000 / 1000.0 AS DECIMAL(18,4)) AS mw,
+            CAST(hash(i // 500) % 90000 / 100.0 AS DECIMAL(18,4)) AS price,
+            TIMESTAMPTZ '2026-12-01 00:00:00+00' + to_seconds(CAST(hash(i) % 2000000 AS BIGINT)) AS cutoff
+            FROM range(3000000) t(i)""")
+          print(glob.glob('/tmp/src/**/*.parquet', recursive=True))
           PY
-          python /tmp/make.py; python /tmp/dump.py /tmp/duck.parquet | head -30
+          /tmp/v0.5.1/bin/python /tmp/make.py
+          cat > /tmp/put.py <<'PY'
+          import glob, boto3
+          s = boto3.client('s3'); s.create_bucket(Bucket='b')
+          for src, n in ((glob.glob('/tmp/src/**/*.parquet', recursive=True)[0], 'made'), ('/tmp/f.parquet', 'prod')):
+              for i in range(5): s.upload_file(src, 'b', f'{n}/{i}.parquet')
+              s.upload_file(src, 'b', f'{n}1/0.parquet')
+          PY
+          python /tmp/put.py
           cat > /tmp/repro.py <<'PY'
-          import shutil, sys, tempfile, iceblood
-          print('iceblood', iceblood.connect(tempfile.mkdtemp()).sql('SELECT version()').fetchall())
-          def go(label, src, own=False):
-              d = tempfile.mkdtemp(); inp = tempfile.mkdtemp()
-              lake = iceblood.connect(d)
+          import os, tempfile, iceblood
+          print('####', iceblood.connect(tempfile.mkdtemp()).sql('SELECT version()').fetchall()[0][0], flush=True)
+          def go(label, one, where):
+              lake = iceblood.connect(tempfile.mkdtemp())
+              step = 'create'
               try:
                   lake.sql('CREATE SCHEMA IF NOT EXISTS s')
-                  lake.sql(f"CREATE TABLE s.t AS SELECT * FROM read_parquet('{src}')" + ('' if own else ' LIMIT 0'))
-                  for i in range(5):
-                      if own: lake.sql(f"INSERT INTO s.t SELECT * FROM read_parquet('{src}')")
-                      else: shutil.copy(src, f'{inp}/{i}.parquet')
-                  if not own: lake.sql(f"CALL system.add_files(table => 's.t', source_table => '`parquet`.`{inp}`')")
-                  before = lake.sql('SELECT count(*) FROM s.t').fetchall()
-                  r = lake.sql("CALL system.rewrite_data_files(table => 's.t', options => map('min-input-files', '2', 'rewrite-all', 'true'))").fetchall()
-                  print(label, 'OK', before, r, lake.sql('SELECT count(*) FROM s.t').fetchall())
+                  lake.sql(f"CREATE TABLE s.t AS SELECT * FROM read_parquet('{one}') LIMIT 0")
+                  step = 'add_files'
+                  lake.sql(f"CALL system.add_files(table => 's.t', source_table => '`parquet`.`{where}`')")
+                  step = 'full read'
+                  n = lake.sql('SELECT count(*), sum(hash(t)) FROM s.t t').fetchall()
+                  step = 'rewrite'
+                  r = lake.sql("CALL system.rewrite_data_files(table => 's.t', options => map('target-file-size-bytes', '134217728', 'min-input-files', '1', 'rewrite-all', 'true'))").fetchall()
+                  step = 'read after'
+                  print(label, 'OK', r, 'same rows', lake.sql('SELECT count(*), sum(hash(t)) FROM s.t t').fetchall() == n, flush=True)
               except Exception as e:
-                  print(label, 'FAILED', type(e).__name__, str(e)[:400])
-          go('production file', '/tmp/f.parquet')
-          go('written by duckdb', '/tmp/duck.parquet')
-          go('written by iceblood', '/tmp/duck.parquet', own=True)
+                  print(label, 'FAILED at', step, type(e).__name__, str(e)[-260:], flush=True)
+          go('prod file, local        ', '/tmp/f.parquet', '/tmp/f.parquet')
+          go('prod file, onelake      ', os.environ['LIVE'], os.environ['LIVE'])
+          go('prod file x1, minio     ', 's3://b/prod1/0.parquet', 's3://b/prod1')
+          go('prod file x5, minio     ', 's3://b/prod/0.parquet', 's3://b/prod')
+          go('synthetic x1, minio     ', 's3://b/made1/0.parquet', 's3://b/made1')
+          go('synthetic x5, minio     ', 's3://b/made/0.parquet', 's3://b/made')
           PY
-          pip index versions iceblood | head -2
-          for v in 0.4.2 0.5.0 0.5.1; do
-            python -m venv /tmp/v$v && /tmp/v$v/bin/pip install -q iceblood==$v pyarrow && /tmp/v$v/bin/python /tmp/repro.py || true
-          done
+          for v in 0.4.2 0.5.0 0.5.1; do /tmp/v$v/bin/python /tmp/repro.py || true; done
