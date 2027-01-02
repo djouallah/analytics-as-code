@@ -52,10 +52,10 @@ jobs:
           /tmp/v0.5.1/bin/python /tmp/make.py
           cat > /tmp/put.py <<'PY'
           import glob, boto3
-          s = boto3.client('s3'); s.create_bucket(Bucket='b')
+          s = boto3.client('s3'); s.create_bucket(Bucket='bucket')
           for src, n in ((glob.glob('/tmp/src/**/*.parquet', recursive=True)[0], 'made'), ('/tmp/f.parquet', 'prod')):
-              for i in range(5): s.upload_file(src, 'b', f'{n}/{i}.parquet')
-              s.upload_file(src, 'b', f'{n}1/0.parquet')
+              for i in range(5): s.upload_file(src, 'bucket', f'{n}/{i}.parquet')
+              s.upload_file(src, 'bucket', f'{n}1/0.parquet')
           PY
           python /tmp/put.py
           cat > /tmp/repro.py <<'PY'
@@ -79,9 +79,9 @@ jobs:
                   print(label, 'FAILED at', step, type(e).__name__, str(e)[-260:], flush=True)
           go('prod file, local        ', '/tmp/f.parquet', '/tmp/f.parquet')
           go('prod file, onelake      ', os.environ['LIVE'], os.environ['LIVE'])
-          go('prod file x1, s3        ', 's3://b/prod1/0.parquet', 's3://b/prod1')
-          go('prod file x5, s3        ', 's3://b/prod/0.parquet', 's3://b/prod')
-          go('synthetic x1, s3        ', 's3://b/made1/0.parquet', 's3://b/made1')
-          go('synthetic x5, s3        ', 's3://b/made/0.parquet', 's3://b/made')
+          go('prod file x1, s3        ', 's3://bucket/prod1/0.parquet', 's3://bucket/prod1')
+          go('prod file x5, s3        ', 's3://bucket/prod/0.parquet', 's3://bucket/prod')
+          go('synthetic x1, s3        ', 's3://bucket/made1/0.parquet', 's3://bucket/made1')
+          go('synthetic x5, s3        ', 's3://bucket/made/0.parquet', 's3://bucket/made')
           PY
           for v in 0.4.2 0.5.0 0.5.1; do /tmp/v$v/bin/python /tmp/repro.py || true; done
