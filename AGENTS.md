@@ -946,6 +946,10 @@ and RENAME has never been probed against this catalog. A model change that adds 
 an existing table goes out together with its rebuild, not ahead of it: the semantic model
 would name a column the catalog doesn't have, and dbt would try an ALTER TABLE that has
 never been probed either.
+**A table the catalog can no longer load, its newest `metadata.json` empty: dispatch with
+`repair=<table>` first.** `catalog/repair_table.py` puts it back on its last readable version
+and drops nothing; the load that follows reads the missed files again. It changes nothing,
+and fails the run, when the table is not in that state.
 
 ## Key Patterns
 - Profiles: `ci` (plain DuckDB, no Iceberg), `dev`/`prod` (the OneLake Iceberg REST

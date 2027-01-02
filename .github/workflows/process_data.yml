@@ -27,6 +27,9 @@ on:
       rebuild:
         description: 'Table to DROP before the run so it is rebuilt from the archive (e.g. fct_scada). Blank = none. Refills at process_limit files per run.'
         required: false
+      repair:
+        description: 'Table to restore to its last readable version before the run (e.g. fct_scada). Blank = none. Drops nothing.'
+        required: false
       debug:
         description: 'Print every statement dbt runs, with its timing: where a model spends its time'
         type: boolean
@@ -165,6 +168,13 @@ jobs:
           TOKEN=$(az account get-access-token --resource https://storage.azure.com/ --query accessToken -o tsv)
           echo "::add-mask::$TOKEN"
           echo "ONELAKE_TOKEN=$TOKEN" >> "$GITHUB_ENV"
+      - name: Repair table
+        # Dispatch-only. Fails the job, changing nothing, unless the table really needs it:
+        # see catalog/repair_table.py.
+        if: github.event_name == 'workflow_dispatch' && inputs.repair != ''
+        env:
+          REPAIR_TABLE: ${{ inputs.repair }}
+        run: python catalog/repair_table.py
       - name: Drop table for rebuild
         # Dispatch-only. `rebuild=<table>` drops it so the dbt run below recreates it from
         # the archive with a plain CTAS — see catalog/rebuild_table.py for why this and not
